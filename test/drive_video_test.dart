@@ -108,6 +108,8 @@ void main() {
       ..packKwh = 81.76
       ..packNewKwh = 84
       ..cabinC1 = 21
+      ..cabinC2 = 21
+      ..cabinC3 = 20
       ..fan1 = 'AUTO'
       ..fan2 = 'LOW'
       ..buckled.addAll({'D', 'P', '2L', '2R'})

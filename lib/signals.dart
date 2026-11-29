@@ -311,11 +311,11 @@ const kSignals = <String, Sig>{
   'precondState': Sig(0x347, 5, 2),
   'precondTarget': Sig(0x347, 16, 8, scale: 0.25, sna: 255), // °C
   // ID2B3 VCRIGHT_logging1Hz cycles about 17 pages, each every ~2 s: page 9
-  // the cabin's CO2, page 1 the interior air. (Page 0's 16|8 and 40|8, once
-  // shown as the second and third rows' air, read 3 °C with the cabin at 18:
-  // not the cabin, so no row past the first has an air reading.)
+  // the cabin's CO2, pages 1 and 0 the air by row.
   'co2': Sig(0x2B3, 7, 10, scale: 5, mux: 9, muxLen: 5), // ppm; raw 1023 SNA
   'cabin1': Sig(0x2B3, 24, 8, scale: 0.5, offset: -40, sna: 255, mux: 1, muxLen: 5),
+  'cabin2': Sig(0x2B3, 16, 8, scale: 0.5, offset: -40, sna: 255, mux: 0, muxLen: 5),
+  'cabin3': Sig(0x2B3, 40, 8, scale: 0.5, offset: -40, sna: 255, mux: 0, muxLen: 5),
   // ID2F3 UI_hvacRequest, the screen's climate: on (0 OFF; 1 ON, 2-4
   // preconditioning or overheat protection), Auto's fan level (see
   // kAutoBlower), the front fan (0 OFF, 1-10, 11 AUTO) and the second row's

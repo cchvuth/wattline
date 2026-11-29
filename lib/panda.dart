@@ -289,7 +289,7 @@ class Panda extends ChangeNotifier {
 
   // The cabin, by row.
   int? co2ppm;
-  double? cabinC1;
+  double? cabinC1, cabinC2, cabinC3;
   /// The brakes' estimated temperatures, °C, FL FR RL RR: Bluetooth's alone
   /// (0x3FE on this car's stream is another, 2-byte frame).
   final brakeTempC = List<double?>.filled(4, null);
@@ -511,7 +511,7 @@ class Panda extends ChangeNotifier {
     // taken as millibar it showed 2 psi on every tyre), 255 none; millibar
     // should a Commander send that (2000 and up); 0 is no reading.
     double? bar(int f) => switch (at(f)) {
-          final v? when v > 0 && v < 255 => v / 40,
+          final v? when v > 0 && v <= 252 => v / 40, // (6.3 bar at most, as on CAN)
           final v? when v > 255 && v <= 6300 => v / 1000,
           _ => null,
         };
@@ -987,7 +987,7 @@ class Panda extends ChangeNotifier {
     navEnergyKwh = navMinutes = speedLimit = null;
     slippery = gripHeld = packHeating = charging = washerLow = false;
     co2ppm = null;
-    cabinC1 = null;
+    cabinC1 = cabinC2 = cabinC3 = null;
     fan1 = fan2 = defog = null;
     gLong = gLat = null;
     _slipUi = _slipMode = _tcFlash = _escFlash = _heatMotors = _heatPump = _heatNav = _cruiseOn = _climateOn = false;
@@ -1690,6 +1690,10 @@ class Panda extends ChangeNotifier {
           co2ppm = v >= 5115 ? null : v.round(); // raw 1023: SNA, no tint stuck
         case 'cabin1':
           cabinC1 = v;
+        case 'cabin2':
+          cabinC2 = v;
+        case 'cabin3':
+          cabinC3 = v;
         case 'climateOn':
           _climateOn = v != 0;
         case 'autoBlower':

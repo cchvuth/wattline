@@ -2474,7 +2474,7 @@ class _Cabin extends StatelessWidget {
     // basic's card the air as big as a tyre's figure and the fan's word as
     // its "psi", so the two read alike.
     final temp = (fill ? 14 : 16) * f, word = (fill ? 9 : 11) * f;
-    Widget row(double at, double? c, [String? fan]) => Positioned(
+    Widget row(double at, double c, [String? fan]) => Positioned(
           left: carW * pic.pillL,
           width: carW * pic.pillW,
           top: carH * at - scale(fan == null ? 11 : 19) * f,
@@ -2487,9 +2487,8 @@ class _Cabin extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  if (c != null)
-                    Text(_deg(o.temp(c)),
-                        style: TextStyle(fontSize: temp, height: 1.1, fontWeight: FontWeight.w600, color: Colors.white)),
+                  Text(_deg(o.temp(c)),
+                      style: TextStyle(fontSize: temp, height: 1.1, fontWeight: FontWeight.w600, color: Colors.white)),
                   if (fan != null)
                     Row(mainAxisSize: MainAxisSize.min, children: [
                       GlyphIcon(fan == 'OFF' ? Glyph.fanOff : Glyph.fan, size: word + 1 * f, color: Colors.white70),
@@ -2543,11 +2542,12 @@ class _Cabin extends StatelessWidget {
         tyre(o.tpRR, pic.axles[1], false, 'brakeRR'),
         // A row with a seat unbuckled leaves the red in full view.
         if (live) ...[
-          // The front's air; the second row its fan alone (the car gives no
-          // air reading past the first row). Only the row's own seats count
-          // (the L has no second-row middle).
+          // A row the car gives no air reading for shows none.
+          // Only the row's own seats count (the L has no second-row middle).
           if (o.cabinC1 != null && !rowUnbuckled(1)) row(pic.rows[0], o.cabinC1!, o.fan1),
-          if (o.fan2 != null && !rowUnbuckled(2)) row(pic.rows[1], null, o.fan2),
+          if (o.cabinC2 != null && !rowUnbuckled(2)) row(pic.rows[1], o.cabinC2!, o.fan2),
+          // A 5-seater's in the boot, should the car send one; no belts there.
+          if (o.cabinC3 != null && !rowUnbuckled(3)) row(pic.rows[2], o.cabinC3!),
         ] else if (o.viaBt && o.btHas(159) && o.cabinC1 != null)
           row(pic.rows[0], o.cabinC1!), // Bluetooth's one reading, no fan
       ]),
