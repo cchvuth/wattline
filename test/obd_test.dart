@@ -415,10 +415,13 @@ void main() {
     expect((p.live, p.gear, p.doorFL, p.frontKw), (false, '—', false, null));
   });
 
-  test("Bluetooth's tyres and cabin: millibar, 0.1 °C zigzagged, only once pushed", () {
+  test("Bluetooth's tyres and cabin: 0.025 bar steps or millibar, 0.1 °C zigzagged, only once pushed", () {
     final p = Panda();
     p.fromBt({61: 0, 132: 2900, 133: 2875, 134: 0, 135: 6400});
     expect((p.tpFL, p.tpFR, p.tpRL, p.tpRR), (2.9, 2.875, null, null)); // 0 no reading, past 6.3 bar dropped
+    // The car's own byte, 0.025 bar a step (what the Commander sends), 255 none.
+    final q = Panda()..fromBt({61: 0, 132: 116, 133: 115, 134: 255, 135: 0});
+    expect((q.tpFL, q.tpFR, q.tpRL, q.tpRR), (2.9, 2.875, null, null));
     expect((p.btHas(159), p.cabinC1), (false, null));
     p.fromBt({159: 431}); // zigzag 431 = -216: -21.6 °C
     expect(p.btHas(159), isTrue);

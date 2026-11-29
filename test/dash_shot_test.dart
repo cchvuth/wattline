@@ -78,8 +78,6 @@ final _shots = <String, (Size, Panda Function())>{
       ..recircOn = true
       ..co2ppm = 1650
       ..cabinC1 = 21
-      ..cabinC2 = 19
-      ..cabinC3 = 16
       ..fan1 = 'MED'
       ..fan2 = 'MED'
       ..buckled.addAll({'D', 'P', '2L', '2C', '2R', '3R'})
@@ -127,8 +125,6 @@ final _shots = <String, (Size, Panda Function())>{
       ..packTempC = 24
       ..co2ppm = 820
       ..cabinC1 = 22
-      ..cabinC2 = 21
-      ..cabinC3 = 20
       ..fan1 = '4'
       ..fan2 = 'HIGH'
       ..buckled.addAll({'D', 'P'})
@@ -171,8 +167,6 @@ final _shots = <String, (Size, Panda Function())>{
       ..regenMaxKw = 84
       ..co2ppm = 640
       ..cabinC1 = 21
-      ..cabinC2 = 21
-      ..cabinC3 = 21
       ..fan1 = 'AUTO'
       ..fan2 = 'LOW'
       ..buckled.addAll({'D', 'P', '2L', '2R'})
@@ -202,8 +196,6 @@ final _shots = <String, (Size, Panda Function())>{
     ..packTempC = 29
     ..regenMaxKw = 70
     ..cabinC1 = 20
-    ..cabinC2 = 20
-    ..cabinC3 = 19
     ..fan1 = '2'
     ..fan2 = 'OFF'
     ..buckled.addAll({'D', 'P', '2R'}))),
@@ -225,7 +217,6 @@ final _shots = <String, (Size, Panda Function())>{
     ..speedLimit = 50
     ..outsideC = 9
     ..cabinC1 = 21
-    ..cabinC2 = 21
     ..fan1 = '3'
     ..fan2 = 'OFF'
     ..buckled.addAll({'D', 'P'})
@@ -248,8 +239,6 @@ final _shots = <String, (Size, Panda Function())>{
     ..speedLimit = 50
     ..outsideC = 14
     ..cabinC1 = 21
-    ..cabinC2 = 21
-    ..cabinC3 = 20
     ..fan1 = '2'
     ..fan2 = '1'
     ..buckled.addAll({'D', 'P', '2L', '3R'})
@@ -272,8 +261,6 @@ final _shots = <String, (Size, Panda Function())>{
     ..packHeating = true
     ..co2ppm = 560
     ..cabinC1 = 20
-    ..cabinC2 = 18
-    ..cabinC3 = 17
     ..fan1 = 'LOW'
     ..fan2 = 'OFF'
     ..defog = 'DEFROST')), // the windscreen clearing while it charges
@@ -294,8 +281,6 @@ final _shots = <String, (Size, Panda Function())>{
     ..outsideC = 2
     ..packTempC = 9
     ..cabinC1 = 24
-    ..cabinC2 = 18
-    ..cabinC3 = 17
     ..fan1 = 'HIGH'
     ..fan2 = 'OFF'
     ..defog = 'DEFROST')),
@@ -959,7 +944,6 @@ void main() {
       ..navMinutes = 8
       ..navEnergyKwh = 49.44
       ..cabinC1 = 21
-      ..cabinC3 = 17
       ..buckled.add('D');
     o.frames[0x238] = Frame(0);
     o.frames[0x3A1] = Frame(0);
@@ -976,14 +960,12 @@ void main() {
     expect(seats(kRegen), findsOneWidget);
     expect(t.widget<Image>(seats(kRegen)).image, const AssetImage('assets/car/seat_D.png'));
     expect(seats(kAlert), findsNothing);
-    expect(find.text('17°'), findsOneWidget);
     o
       ..belt3R = true // someone sat in the back, unbuckled
       ..notifyListeners();
     await t.pump();
     expect(t.widget<Image>(seats(kAlert)).image, const AssetImage('assets/car/seat_3R.png'));
-    // That row's figure steps off the red seat; the others stay.
-    expect(find.text('17°'), findsNothing);
+    // The front's figure stays.
     expect(find.text('21°'), findsOneWidget);
     // A 5-seater (as picked): no third row to chime from or show.
     o
@@ -993,7 +975,6 @@ void main() {
     expect(seats(kAlert), findsNothing);
     expect(o.anyBeltUnbuckled, isFalse);
     expect(find.image(const AssetImage('assets/car/seat_3R.png')), findsNothing);
-    expect(find.text('17°'), findsOneWidget); // the rear air, in the boot
     // The left indicator, mid-flash: lit on the car's left only.
     o
       ..indL = true

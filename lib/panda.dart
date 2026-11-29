@@ -289,7 +289,7 @@ class Panda extends ChangeNotifier {
 
   // The cabin, by row.
   int? co2ppm;
-  double? cabinC1, cabinC2, cabinC3;
+  double? cabinC1;
   /// The brakes' estimated temperatures, °C, FL FR RL RR: Bluetooth's alone
   /// (0x3FE on this car's stream is another, 2-byte frame).
   final brakeTempC = List<double?>.filled(4, null);
@@ -507,8 +507,14 @@ class Panda extends ChangeNotifier {
     if (at(108) case final v?) handsOn = v == 15 ? null : v; // as 0x399's
     // DashDefogDefrost (0 NONE, 1 DEFOG, 2 DEFROST); bit 7 an S3XY press.
     if (at(98) case final v?) defog = switch (v & 0x7F) { 1 => 'DEFOG', 2 => 'DEFROST', _ => null };
-    // The car's tyre screen in millibar (0x25A's pressures); 0 is no reading.
-    double? bar(int f) => switch (at(f)) { final v? when v > 0 && v <= 6300 => v / 1000, _ => null };
+    // The tyres: 0x25A's own byte, 0.025 bar a step (2.9 bar reads 116;
+    // taken as millibar it showed 2 psi on every tyre), 255 none; millibar
+    // should a Commander send that (2000 and up); 0 is no reading.
+    double? bar(int f) => switch (at(f)) {
+          final v? when v > 0 && v < 255 => v / 40,
+          final v? when v > 255 && v <= 6300 => v / 1000,
+          _ => null,
+        };
     if (bar(132) case final v?) tpFL = v;
     if (bar(133) case final v?) tpFR = v;
     if (bar(134) case final v?) tpRL = v;
@@ -981,7 +987,7 @@ class Panda extends ChangeNotifier {
     navEnergyKwh = navMinutes = speedLimit = null;
     slippery = gripHeld = packHeating = charging = washerLow = false;
     co2ppm = null;
-    cabinC1 = cabinC2 = cabinC3 = null;
+    cabinC1 = null;
     fan1 = fan2 = defog = null;
     gLong = gLat = null;
     _slipUi = _slipMode = _tcFlash = _escFlash = _heatMotors = _heatPump = _heatNav = _cruiseOn = _climateOn = false;
@@ -1684,10 +1690,6 @@ class Panda extends ChangeNotifier {
           co2ppm = v >= 5115 ? null : v.round(); // raw 1023: SNA, no tint stuck
         case 'cabin1':
           cabinC1 = v;
-        case 'cabin2':
-          cabinC2 = v;
-        case 'cabin3':
-          cabinC3 = v;
         case 'climateOn':
           _climateOn = v != 0;
         case 'autoBlower':
