@@ -12,6 +12,17 @@ typedef Change = ({String version, String title, List<String> notes, List<String
 
 const kChangelog = <Change>[
   (
+    version: '1.7.3',
+    title: 'Grid layout',
+    notes: [
+      'A third layout beside full and basic: your own widgets on four rows, page after page (Settings, Car, Layout)',
+      'Every figure in the grid comes from the Commander over Bluetooth, which sends only what it shows',
+      'Buttons show the car\'s state under their name, and a spinner while a press waits for the car',
+      'Long press while parked to edit: drag, resize, add from the catalogue, undo',
+    ],
+    shots: ['grid.jpg'],
+  ),
+  (
     version: '1.7.2',
     title: 'Tyres over Bluetooth',
     notes: [
