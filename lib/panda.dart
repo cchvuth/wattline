@@ -410,6 +410,10 @@ class Panda extends ChangeNotifier {
   /// changed. Null while its Bluetooth link is down.
   Map<int, Object>? _bt;
 
+  /// The Commander's fields as pushed, merged (the grid's figures read them
+  /// raw, WiFi live or not); null while its link is down.
+  Map<int, Object>? get btData => _bt;
+
   /// The pushed fields [fromBt] reads, which the Commander subscribes to.
   static const btFields = [27, 32, 34, 35, 36, 37, 42, 43, 44, 49, 51, 53, 61, 62, 63, 64,
       65, 66, 98, 80, 81, 82, 85, 105, 106, 107, 108, 110, 111, 112, 113, 114, 115, 116,

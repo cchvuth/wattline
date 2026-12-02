@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'bt_stats.dart' show btStatsEval, bsPower, bsSoc, bsSpeed;
 import 'car.dart';
 import 'car_actions.dart';
 import 'car_panel.dart';
@@ -14,6 +15,8 @@ import 'changelog.dart';
 import 'commander.dart';
 import 'gauge.dart';
 import 'glyphs.dart';
+import 'grid.dart' show Trips;
+import 'grid_view.dart';
 import 'panda.dart';
 import 'signals.dart' show kSubscribeIds;
 import 'diag.dart';
@@ -148,6 +151,79 @@ class _DashPageState extends State<DashPage> {
   /// for when the switch is off.
   int get _startMs => _wifiFirst ? _rejoinMs : _buttonsMs;
 
+  // The Bluetooth grid (lib/grid_view.dart): when it stands in for the dash
+  // (0 off, 1 on Bluetooth alone, 2 always; a test's dash off unless its
+  // settings say), its cards' white (%), its layout ('' the default set) and
+  // the trips it counts, kept in the settings.
+  late int _gridMode = widget.demo == null ? 1 : 0;
+  int _gridBg = 5;
+  String _gridLayout = '';
+  final _trips = Trips();
+  Timer? _tripTimer;
+
+  /// Loads the grid's settings; in the tests' dash too (their own settings).
+  Future<void> _loadGrid() async {
+    final SharedPreferences prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {
+      return; // (a test with no settings: as it was)
+    }
+    if (!mounted) return;
+    setState(() {
+      _gridMode = (prefs.getInt('gridMode') ?? _gridMode).clamp(0, 2);
+      _gridBg = (prefs.getInt('gridBg') ?? _gridBg).clamp(0, 30);
+      _gridLayout = prefs.getString('grid') ?? '';
+      _trips.load(prefs.getString('trip') ?? '');
+    });
+  }
+
+  /// The trips count whatever shows (the dash, the grid, the settings), a
+  /// tick a second; kept every 5 minutes while they count.
+  void _tripTick() {
+    final gs = btStatsEval(_obd);
+    if (_trips.tick(DateTime.now(),
+        soc: gs[bsSoc], speed: gs[bsSpeed], kw: gs[bsPower], live: _obd.live, kph: _obd.kph)) {
+      _saveTrips();
+    }
+  }
+
+  Future<void> _saveTrips() async => (await SharedPreferences.getInstance()).setString('trip', _trips.text());
+
+  // Whether the grid shows: the mode's wish, held 3 s before the screen
+  // follows (a WiFi stall, Bluetooth live a moment before WiFi at the start:
+  // no swap and back); at once when the setting itself changed; kept while
+  // it is being edited.
+  bool _gridOn = false, _gridEditing = false;
+  int _gridModeWas = -1;
+  Timer? _gridHold; // the 3 s a change of wish waits
+
+  bool get _gridWanted => _gridMode == 2 || (_gridMode == 1 && _obd.live && !_obd.wifiLive);
+
+  bool _gridShows() {
+    if (_gridEditing) return true;
+    final want = _gridWanted;
+    if (_gridModeWas != _gridMode) {
+      _gridOn = want;
+      _gridModeWas = _gridMode;
+    }
+    if (want == _gridOn) {
+      _gridHold?.cancel(); // (a stall that cleared: no swap and back)
+      _gridHold = null;
+    } else {
+      _gridHold ??= Timer(const Duration(seconds: 3), () {
+        _gridHold = null;
+        if (mounted && _gridWanted != _gridOn) setState(() => _gridOn = _gridWanted);
+      });
+    }
+    return _gridOn;
+  }
+
+  Future<void> _setGridLayout(String text) async {
+    setState(() => _gridLayout = text);
+    (await SharedPreferences.getInstance()).setString('grid', text);
+  }
+
   void _connect({bool now = false}) =>
       _obd.connect(_host, _port, ssid: _ssid, password: _password, now: now);
 
@@ -156,6 +232,7 @@ class _DashPageState extends State<DashPage> {
     super.initState();
     _bt.onData = _obd.fromBt; // the Commander's data stands in for WiFi's
     homeSlots.addListener(_slotsMoved); // a car panel action put on the dash
+    _loadGrid();
     if (widget.demo == null) _load();
   }
 
@@ -222,7 +299,12 @@ class _DashPageState extends State<DashPage> {
     _obd.addListener(_tellMoving);
     _bt.addListener(_linksChanged);
     // Back in front (phone woke, or the S3XY app was used): try both now.
-    _life = AppLifecycleListener(onResume: () {
+    _life = AppLifecycleListener(
+        // The trips kept as the app goes to the back or away (their 5 minutes
+        // may not have come).
+        onPause: _saveTrips,
+        onDetach: _saveTrips,
+        onResume: () {
       _obd.kick();
       _bt.kick();
       // Back from allowing installs: the update carries on, once (the
@@ -259,6 +341,7 @@ class _DashPageState extends State<DashPage> {
     _connect();
     _linksStarted = true;
     _bt.connect();
+    _tripTimer = Timer.periodic(const Duration(seconds: 1), (_) => _tripTick());
     _startTrace();
     _checkUpdate();
     _whatsNew(prefs, firstRun);
@@ -831,6 +914,8 @@ class _DashPageState extends State<DashPage> {
   void dispose() {
     homeSlots.removeListener(_slotsMoved);
     _traceTimer?.cancel();
+    _tripTimer?.cancel();
+    _gridHold?.cancel();
     _btBack?.cancel();
     _btButtons?.cancel();
     _life?.dispose();
@@ -932,6 +1017,31 @@ class _DashPageState extends State<DashPage> {
           ),
         ]);
     const status = TextStyle(color: Colors.white70, fontSize: 13);
+    // A choice of a few: its label and what it means, the value in a menu;
+    // applies at once, kept under [key].
+    Widget choice(String label, String about, int value, List<(int, String)> options, void Function(int) set,
+            StateSetter redraw, String key) =>
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label),
+              Text(about, style: status),
+            ]),
+          ),
+          const SizedBox(width: 16),
+          DropdownButton<int>(
+            value: value,
+            underline: const SizedBox(),
+            items: [for (final (v, t) in options) DropdownMenuItem(value: v, child: Text(t))],
+            onChanged: (v) async {
+              if (v == null) return;
+              set(v);
+              redraw(() {});
+              setState(() {});
+              (await SharedPreferences.getInstance()).setInt(key, v);
+            },
+          ),
+        ]);
     // Which group's page is up (none: the list of them).
     String? page;
     void go(StateSetter redraw, String? to) {
@@ -1134,6 +1244,12 @@ class _DashPageState extends State<DashPage> {
                   toggle('Distance and speed in miles (mph)', !_obd.kph, (v) => _obd.kmPick = !v, redraw, key: 'unitMiles'),
                   toggle('Temperature in °F', _obd.fahrenheit, (v) => _obd.fahrenheitPick = v, redraw, key: 'unitF'),
                   toggle('Tyre pressure in psi', _obd.psi, (v) => _obd.psiPick = v, redraw, key: 'unitPsi'),
+                  // The Bluetooth grid: when it stands in for the dash, and its cards.
+                  choice('Widget grid',
+                      'Your own widgets on four rows, for driving on Bluetooth alone (ScanMyTesla mode off). A long press on it edits them',
+                      _gridMode, const [(1, 'Bluetooth only'), (2, 'Always'), (0, 'Off')], (v) => _gridMode = v, redraw, 'gridMode'),
+                  choice('Widget background', "How light the widgets' cards are over the black", _gridBg,
+                      [for (final p in const [0, 5, 10, 15, 20, 30]) (p, '$p %')], (v) => _gridBg = v, redraw, 'gridBg'),
                 ],
               // The tuning few need.
               _ => [
@@ -1409,11 +1525,9 @@ class _DashPageState extends State<DashPage> {
           // Nothing moving on screen outlives the stream: a stalled link
           // blanks speed, power and pedal and drops the glows.
           final live = o.live;
-          return Stack(fit: StackFit.expand, children: [
-            // Edge glows sit under the dash so they never cover the buttons:
-            // indicators blink green in step with the car's flasher, blind
-            // spot holds a steady red, brake red at the foot.
-            RepaintBoundary(
+          // Edge glows: indicators blink green in step with the car's
+          // flasher, blind spot holds a steady red, brake red at the foot.
+          final glows = RepaintBoundary(
               child: ListenableBuilder(
               listenable: o.fast,
               builder: (context, _) => Stack(fit: StackFit.expand, children: [
@@ -1423,7 +1537,39 @@ class _DashPageState extends State<DashPage> {
                 if (o.live && (o.blindR || (o.indR && o.blinkLit)))
                   _Edge(side: _Side.right, color: o.blindR ? const Color(0xFFE23D3D) : kRegen),
               ]),
-            )),
+            ));
+          // The Bluetooth grid in the dash's place, the glows over its cards.
+          if (_gridShows()) {
+            return Stack(fit: StackFit.expand, children: [
+              SafeArea(
+                child: BtGrid(
+                  obd: o,
+                  bt: _bt,
+                  layout: _gridLayout,
+                  onLayout: _setGridLayout,
+                  bg: _gridBg,
+                  trips: _trips,
+                  onTripSave: _saveTrips,
+                  press: _press,
+                  onSettings: _settings,
+                  onFields: (f) => _bt.gridFields = f,
+                  // (also from the grid's dispose: the rebuild after the frame)
+                  onEditing: (on) {
+                    _gridEditing = on;
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) setState(() {});
+                    });
+                    WidgetsBinding.instance.scheduleFrame();
+                  },
+                ),
+              ),
+              IgnorePointer(child: glows),
+            ]);
+          }
+          _bt.gridFields = const []; // the full list again
+          return Stack(fit: StackFit.expand, children: [
+            // Under the dash, so they never cover the buttons.
+            glows,
             // Beside Google Maps, or in any split, the window is about half
             // as wide: the essentials only, laid out for it.
             if (MediaQuery.sizeOf(context).width < 700)

@@ -1249,10 +1249,6 @@ class _RingPainter extends CustomPainter {
 /// S3XY functions, pressed over Bluetooth. Lit from the state the bus already
 /// reports over WiFi; dim while they cannot be pressed. Half down each side
 /// of the screen ([right] the right-hand one), each door on its own side.
-// Whether the car was in P and a door open at the last build (massageStale's
-// edges). ponytail: module state, one dash per app.
-var _massageInP = false, _massageDoor = false;
-
 /// [t] on two lines at the space nearest its middle (one line without a
 /// space).
 String _twoLines(String t) {
@@ -1359,15 +1355,9 @@ class _Actions extends StatelessWidget {
     // aside until it moves or the seat is pressed (massageStale), so a 0 the
     // Commander might leave out of its push leaves no chip lit.
     // Each its own edge: a door opened in P ends it too.
-    final p = o.gear == 'P', door = o.doorFL || o.doorFR || o.doorRL || o.doorRR;
-    if ((p && !_massageInP) || (door && !_massageDoor)) massageStale.setAll(0, [bt.massageLeft, bt.massageRight]);
-    _massageInP = p;
-    _massageDoor = door;
+    massageEdges(o.gear == 'P', o.doorFL || o.doorFR || o.doorRL || o.doorRR, bt.massageLeft, bt.massageRight);
     Widget massage(int? v, List<(S3xyAction, String)> modes, String label, String side) {
-      final k = modes.first.$1.id - 98;
-      // A new reading counts again; none (the link dropped) is not one.
-      if (v != null && massageStale[k] != v) massageStale[k] = -2;
-      if (massageStale[k] == v) v = null;
+      v = massageNow(modes.first.$1.id - 98, v);
       final on = [for (final (a, _) in modes) if (a.state == (v ?? 0) & 0x7F) a].firstOrNull;
       return chip(modes.first.$1, Glyph.massage, label, on != null, menu: modes, on: on, note: side);
     }

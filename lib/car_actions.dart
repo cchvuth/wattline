@@ -52,6 +52,25 @@ const kHomeButtons = ['Trunk', 'Mirror tilt', 'Front left door', 'Rear left door
 /// opened, P): -2 none. A press of that seat's massage clears it.
 final massageStale = <int?>[-2, -2];
 
+// ponytail: module state, one dash per app.
+var _massageInP = false, _massageDoor = false;
+
+/// The car ends a massage when a door opens or it shifts into P: each such
+/// edge sets the seats' readings aside ([massageStale]), so a 0 the
+/// Commander might leave out of its push leaves nothing lit.
+void massageEdges(bool p, bool door, int? left, int? right) {
+  if ((p && !_massageInP) || (door && !_massageDoor)) massageStale.setAll(0, [left, right]);
+  _massageInP = p;
+  _massageDoor = door;
+}
+
+/// Seat [k]'s reading [v] as it counts: a new reading counts again; none
+/// (the link dropped) is not one; one set aside is null.
+int? massageNow(int k, int? v) {
+  if (v != null && massageStale[k] != v) massageStale[k] = -2;
+  return massageStale[k] == v ? null : v;
+}
+
 String carKey(CarAction a) => '${a.group}|${a.name}';
 
 /// The action [key] names, or null ('' or one no longer in the list).

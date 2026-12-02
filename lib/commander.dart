@@ -337,6 +337,7 @@ class Commander extends ChangeNotifier {
     _dialing = _asked = false;
     _retry?.cancel();
     _refitTimer?.cancel();
+    _gridTimer?.cancel();
     await _teardown();
     // The phone's Bluetooth off stays said: that is what to fix.
     if (_redial && _link != BtLink.off) _set(BtLink.paused, 'stepped aside for the WiFi stream');
@@ -483,6 +484,8 @@ class Commander extends ChangeNotifier {
         : '';
 
     ready = true;
+    // a page turned during the dial: the grid's fields now (nothing when they match)
+    if (_level == _full && !dash && !_borrowed) _gridSubscribeIn(Duration.zero);
     _parked = false; // approved after all: reconnects on its own again
     _set(_link, 'ready'); // [link] says what the session carries
     // Borrowed: back to the Dash after the last press. Unasked (the Dash
@@ -581,18 +584,85 @@ class Commander extends ChangeNotifier {
       pushInfo = 'buttons only: car data once the WiFi stream has settled';
       return;
     }
-    final fields = level == _lean ? _wifiLacks : _allFields;
+    await _subscribeFields(sec, cmd, level, _fieldsFor(level));
+  }
+
+  /// The subscription itself: [fields] (without the newer ones should the
+  /// Commander refuse them), then a push of what it has now.
+  Future<void> _subscribeFields(Sec1 sec, BluetoothCharacteristic cmd, int level, List<int> fields) async {
+    _subscribedFields = fields;
     var (_, st) = replyStatus(sec.crypt(await _rpc(cmd, sec.crypt(subscribeRequest(fields)))));
     if (st != 0) {
       (_, st) = replyStatus(sec.crypt(await _rpc(
           cmd, sec.crypt(subscribeRequest([for (final f in fields) if (!_newer.contains(f)) f])))));
     }
-    pushInfo = 'subscribed${level == _full ? '' : _wifiLive ? ' to the route and recirculation only (WiFi is live)' : ' to the route and recirculation only (WiFi was, just now)'}, '
+    pushInfo = 'subscribed${level == _full ? _gridFields.isEmpty ? '' : ' to the grid\'s ${fields.length} fields' : _wifiLive ? ' to the route and recirculation only (WiFi is live)' : ' to the route and recirculation only (WiFi was, just now)'}, '
         '${st < _statuses.length ? _statuses[st] : 'status $st'}';
     // The Commander pushes a field when it changes: a route set before we
     // connected, parked, might never come. This asks it to push what it
     // has now (ReqDashTriggerAllDataPush, 48; read-only).
     sec.crypt(await _rpc(cmd, sec.crypt(const [0x08, 0x30, 0xda, 0x03, 0x00])));
+  }
+
+  /// The Bluetooth grid's fields while it shows ([gridFields]); none, all of them.
+  List<int> _gridFields = const [];
+  List<int> _subscribedFields = const [];
+
+  /// Kept with the grid whatever it shows: the gear (a door opens in P
+  /// only), the glows over it (indicators, brake, blind spots) and the trips
+  /// (speed, power, the charge).
+  static const _gridAlways = [28, 29, 35, 36, 37, 61, 63, 64, 65, 66, 106, 107, 111];
+
+  /// What a session at [level] subscribes to: what WiFi lacks, or all of
+  /// it; with the grid showing, only what its shown widgets need, besides
+  /// what WiFi lacks (the route, recirculation and the massage the rest of
+  /// the dash reads) and [_gridAlways].
+  List<int> _fieldsFor(int level) => level == _lean
+      ? _wifiLacks
+      : _gridFields.isEmpty
+          ? _allFields
+          : ({..._wifiLacks, ..._gridAlways, ..._gridFields}.toList()..sort());
+  @visibleForTesting
+  List<int> get fullFields => _fieldsFor(_full);
+
+  Timer? _gridTimer;
+
+  /// Set by the dash while the Bluetooth grid shows: the fields its shown
+  /// widgets need (lib/grid.dart's gridFields), none once it goes. A session
+  /// with all the car data subscribes again a second after the set changed
+  /// (a page turned, a widget added), at the level it has, as the screens'
+  /// cmdr_fields does; one asking only what WiFi lacks is left as it is.
+  set gridFields(List<int> f) {
+    if (listEquals(f, _gridFields)) return;
+    _gridFields = List.unmodifiable(f);
+    if (ready && _sec != null && _level == _full) _gridSubscribeIn(const Duration(seconds: 1));
+  }
+
+  List<int> get gridFields => _gridFields;
+
+  void _gridSubscribeIn(Duration d) {
+    _gridTimer?.cancel();
+    _gridTimer = Timer(d, _gridSubscribe);
+  }
+
+  /// The grid's fields on the same session and level: never a look at the
+  /// level (that is [_refit]'s), nor its time; after a press or a dial.
+  Future<void> _gridSubscribe() async {
+    // (WiFi live: the lean redial is coming, no big set over the stream's start)
+    if (!ready || _sec == null || _borrowed || dash || _level != _full || _wifiLive) return;
+    if (busy || _dialing) return _gridSubscribeIn(const Duration(seconds: 1));
+    final fields = _fieldsFor(_full);
+    if (listEquals(fields, _subscribedFields)) return;
+    busy = true;
+    try {
+      await _subscribeFields(_sec!, _cmd!, _full, fields);
+    } catch (e) {
+      _lost('$e');
+    } finally {
+      busy = false;
+      if (dash && ready) _giveBackIn(Duration.zero); // the S3XY Dash came meanwhile: its turn
+      notifyListeners();
+    }
   }
 
   /// Set by the dash as the WiFi stream comes and goes. While it is live the
@@ -851,6 +921,7 @@ class Commander extends ChangeNotifier {
     _paused = false;
     _retry?.cancel();
     _refitTimer?.cancel();
+    _gridTimer?.cancel();
     _adapter?.cancel();
     _teardown();
     super.dispose();

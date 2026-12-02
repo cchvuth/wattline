@@ -1,0 +1,308 @@
+// Renders the Bluetooth grid at the phone's own resolution (823 x 384 dp):
+// the default set, every widget at every size, lit buttons, the edit mode,
+// a widget's menu and the Add catalogue. Set DASH_SHOT=/some/dir to write
+// the PNGs (grid-*.png); otherwise it checks they lay out without overflow.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tesla_dash/commander.dart' show BtLink, Commander, Press;
+import 'package:tesla_dash/grid.dart';
+import 'package:tesla_dash/grid_view.dart';
+import 'dart:async';
+import 'package:tesla_dash/main.dart';
+import 'package:tesla_dash/panda.dart';
+
+const _dpr = 2.8125; // the S23 Ultra at its display size: 823 x 384 dp
+const _size = Size(823.5, 384);
+
+int _zz(int v) => v < 0 ? -v * 2 - 1 : v * 2;
+
+/// On the move, on the Commander's Bluetooth alone (ScanMyTesla off).
+Map<int, Object> _driving() => {
+      61: 72, 66: 4, 62: 45, // 72 km/h in D, the pedal at 18 %
+      28: 38000, 29: _zz(-553), // 380 V, 55.3 A: 21 kW
+      51: _zz(16), 53: _zz(26), 33: 24800, 32: 7000, // front 8, rear 13 kW; 248 out, 70 regen
+      34: 840, 35: 4088, 36: 2531, 37: 368, 111: 58, 112: 175, // the pack: 58 %, 282 km
+      43: 1951, 44: 1949, 41: _zz(50), 42: _zz(46), 49: 0,
+      27: _zz(12), 159: _zz(221), 77: _zz(1560), // 12 °C out, 22.1 in, 15.6 V
+      105: 2, 110: 70, 109: 3, 108: 0, // Autopilot, limit 70, follow 3
+      132: 116, 133: 116, 134: 116, 135: 116, // 2.9 bar
+      113: 2, 114: 2, 115: 2, 116: 2, 117: 2, 118: 2, 106: 0, 107: 0,
+      101: 1, 93: 2, 119: 1, 81: 0x11, 98: 0, 102: 1, 91: 1,
+      6: utf8.encode('Eiffel Tower, Paris'), 7: 31.07, 8: 38.0, 9: 48.0, 10: 4.0,
+      14: utf8.encode('Long Way Home'), 13: utf8.encode('The Night Lanes'), 15: utf8.encode('Bluetooth'),
+      21: 6, 19: 240, 20: 72,
+    };
+
+Commander _bt() => Commander()
+  ..show(BtLink.full, 'ready')
+  ..navDest = 'Eiffel Tower, Paris'
+  ..navMiles = 31.07
+  ..navMinutes = 38
+  ..navArrivePct = 48
+  ..massageLeft = 3;
+
+/// Every widget at every size, the buttons with choices among them.
+String _everySize() {
+  final b = <String>[];
+  for (final t in GwType.values) {
+    for (final (w, h) in t.sizes) {
+      b.add(switch (t) {
+        GwType.stat => 'stat:${w}x$h:${w == 1 ? 'soc' : h == 1 ? 'power' : w == 4 ? 'power' : 'cell_avg'}',
+        GwType.act => 'act:${w}x$h:${h == 2 ? 'Autopilot|Follow Distance' : w == 2 ? 'Open|Frunk' : 'Open|Trunk'}',
+        GwType.combo => 'combo:${w}x$h:outside,cabin,lv_v',
+        GwType.trip => 'trip:${w}x$h:${w == 4 ? 1 : 0}',
+        _ => '${t.key}:${w}x$h',
+      });
+    }
+  }
+  return b.join(';');
+}
+
+const _lit = 'act:1x1:Open|Trunk;act:1x1:Open|Frunk;act:1x1:Heated Seats|Toggle FL;act:1x1:Lock / Unlock|Lock;'
+    'act:2x1:Climate Control|Recirculation Fresh;act:2x1:Seat Massage|Left Seat Massage;'
+    'act:2x2:Autopilot|Follow Distance;act:2x2:Seat Massage|Left Seat Massage;act:1x1:Open|Glovebox;'
+    'act:2x1:Climate Control|Recirculation On;act:1x1:Gear Shift|Set to D;act:1x1:Headlights|Low Beam';
+
+void main() {
+  tearDown(() => TestWidgetsFlutterBinding.instance.platformDispatcher.implicitView!.reset());
+
+  Future<GlobalKey> show(WidgetTester t, Map<String, Object> prefs, Panda o, Commander bt) async {
+    SharedPreferences.setMockInitialValues(prefs);
+    t.view
+      ..physicalSize = _size * _dpr
+      ..devicePixelRatio = _dpr;
+    final key = GlobalKey();
+    await t.pumpWidget(MaterialApp(
+        theme: kTheme, debugShowCheckedModeBanner: false, home: RepaintBoundary(key: key, child: DashPage(demo: o, bt: bt))));
+    await t.pump(const Duration(milliseconds: 100)); // the settings in
+    await t.pump(const Duration(milliseconds: 100));
+    return key;
+  }
+
+  Future<void> shot(WidgetTester t, GlobalKey key, String name) async {
+    expect(t.takeException(), isNull);
+    final out = Platform.environment['DASH_SHOT'];
+    if (out == null) return;
+    await t.runAsync(() async {
+      final img = await (key.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage(pixelRatio: _dpr);
+      final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+      File('$out/grid-$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+    });
+  }
+
+  Future<void> nextPage(WidgetTester t) async {
+    await t.fling(find.byType(PageView), const Offset(-500, 0), 2000);
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('grid: on Bluetooth alone, the default set, two pages', (t) async {
+    final o = Panda()..fromBt(_driving());
+    final key = await show(t, {'gridMode': 1}, o, _bt());
+    expect(find.byType(PageView), findsOneWidget); // the grid in the dash's place
+    expect(find.text('POWER'), findsOneWidget);
+    expect(find.text('Eiffel Tower, Paris'), findsOneWidget);
+    expect(find.text('Long Way Home'), findsOneWidget);
+    await shot(t, key, 'default');
+    await nextPage(t);
+    expect(find.text('Trunk'), findsOneWidget);
+    expect(find.text('RANGE'), findsOneWidget);
+    await shot(t, key, 'default-2');
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('grid: WiFi live, the dash; set to Always, the grid', (t) async {
+    final o = Panda()
+      ..status = 'live'
+      ..fromBt(_driving());
+    await show(t, {'gridMode': 1}, o, _bt());
+    expect(find.byType(PageView), findsNothing); // the usual dash with WiFi live
+    await t.pumpWidget(const SizedBox());
+    await show(t, {'gridMode': 2}, o, _bt());
+    expect(find.byType(PageView), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    // On Bluetooth alone the grid; WiFi coming live swaps it back only once
+    // that has held 3 s.
+    final b = Panda()..fromBt(_driving());
+    await show(t, {'gridMode': 1}, b, _bt());
+    expect(find.byType(PageView), findsOneWidget);
+    b
+      ..status = 'live'
+      ..notifyListeners();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byType(PageView), findsOneWidget);
+    await t.pump(const Duration(seconds: 3));
+    expect(find.byType(PageView), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('grid: every widget at every size', (t) async {
+    final o = Panda()..fromBt(_driving());
+    final key = await show(t, {'gridMode': 2, 'grid': _everySize()}, o, _bt());
+    final pages = gridPack(gridParse(_everySize()), 8).$2;
+    for (var p = 1; p <= pages; p++) {
+      await shot(t, key, 'sizes-$p');
+      if (p < pages) await nextPage(t);
+    }
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('grid: buttons lit as the car is, dim', (t) async {
+    final o = Panda()..fromBt({..._driving(), 61: 0, 66: 4, 118: 1, 101: 2});
+    final key = await show(t, {'gridMode': 2, 'grid': _lit, 'gridBg': 5}, o, _bt());
+    await shot(t, key, 'buttons-lit');
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('grid: a press out, its spinner and edge until the answer', (t) async {
+    t.view
+      ..physicalSize = _size * _dpr
+      ..devicePixelRatio = _dpr;
+    final o = Panda()..fromBt({..._driving(), 61: 0, 66: 1, 118: 1});
+    final answer = Completer<void>();
+    Press? pressed;
+    final key = GlobalKey();
+    await t.pumpWidget(MaterialApp(
+        theme: kTheme,
+        debugShowCheckedModeBanner: false,
+        home: RepaintBoundary(
+            key: key,
+            child: Scaffold(
+                body: BtGrid(
+                    obd: o,
+                    bt: _bt(),
+                    layout: _lit,
+                    onLayout: (_) {},
+                    trips: Trips(),
+                    press: (p) {
+                      pressed = p;
+                      return answer.future;
+                    })))));
+    Finder spinner() => find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == '_SpinPainter');
+    expect(spinner(), findsNothing); // nothing turning at rest
+    expect(find.text('BODY'), findsWidgets); // "Open" as the grid says it
+    expect(find.text('LOCKS'), findsOneWidget);
+    await t.tap(find.text('Frunk'));
+    await t.pump();
+    expect(pressed?.id, 2);
+    expect(spinner(), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 450));
+    await shot(t, key, 'buttons-pending');
+    answer.complete();
+    await t.pump();
+    expect(spinner(), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('grid: the edit mode, a widget menu, the catalogue, a drag', (t) async {
+    final o = Panda()..fromBt({..._driving(), 61: 0, 66: 1}); // parked
+    final key = await show(t, {'gridMode': 2}, o, _bt());
+    // Moving: no edit mode.
+    o.fromBt({61: 40, 66: 4});
+    await t.pump();
+    await t.longPressAt(const Offset(60, 60));
+    await t.pump();
+    expect(find.text('Add widget'), findsNothing);
+    o.fromBt({61: 0, 66: 1});
+    await t.pump();
+    await t.longPressAt(const Offset(60, 60));
+    await t.pumpAndSettle();
+    expect(find.text('Add widget'), findsOneWidget);
+    await shot(t, key, 'edit');
+    await t.tapAt(const Offset(60, 60)); // the speedometer's menu
+    await t.pumpAndSettle();
+    expect(find.text('Speedometer'), findsOneWidget);
+    expect(find.text('Remove'), findsOneWidget);
+    await shot(t, key, 'edit-menu');
+    await t.tapAt(const Offset(4, 4)); // off the panel: closed
+    await t.pumpAndSettle();
+    await t.tap(find.text('Add widget'));
+    await t.pumpAndSettle();
+    expect(find.text('Add a widget'), findsOneWidget);
+    expect(find.text('Android Auto'), findsNothing); // no projection on the phone
+    await shot(t, key, 'add');
+    await t.tap(find.text('Figures…').first);
+    await t.pumpAndSettle();
+    expect(find.text('Battery level'), findsOneWidget);
+    await shot(t, key, 'add-figures');
+    await t.tap(find.text('Cell imbalance'));
+    await t.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('grid'), endsWith(';stat:2x1:imbalance'));
+    // Dragging the speedometer onto the power gauge: they swap places.
+    final g = await t.startGesture(const Offset(60, 60));
+    await g.moveBy(const Offset(40, 0));
+    await t.pump();
+    await g.moveTo(const Offset(250, 70));
+    await t.pump();
+    await shot(t, key, 'dragged');
+    await g.up();
+    await t.pumpAndSettle();
+    expect(prefs.getString('grid'), startsWith('power:2x2;speed:2x2;'));
+    // A drag the system cancels drops nothing.
+    final c = await t.startGesture(const Offset(250, 70));
+    await c.moveBy(const Offset(40, 0));
+    await t.pump();
+    await c.moveTo(const Offset(60, 60));
+    await t.pump();
+    await c.cancel();
+    await t.pumpAndSettle();
+    expect(prefs.getString('grid'), startsWith('power:2x2;speed:2x2;'));
+    await t.tap(find.text('Done'));
+    await t.pumpAndSettle();
+    expect(find.text('Add widget'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('grid: a long press off the cards, pages swiped while editing, the last card dragged', (t) async {
+    final o = Panda()..fromBt({..._driving(), 61: 0, 66: 1});
+    await show(t, {'gridMode': 2}, o, _bt());
+    // The first page's foot row is empty (the tyres went to page 2).
+    await t.longPressAt(const Offset(400, 330));
+    await t.pumpAndSettle();
+    expect(find.text('Add widget'), findsOneWidget);
+    // A swipe off the cards turns the page; a page not shown is not built.
+    await t.flingFrom(const Offset(400, 290), const Offset(-400, 0), 2000);
+    await t.pumpAndSettle();
+    expect(find.text('RANGE'), findsOneWidget);
+    expect(find.text('POWER'), findsNothing);
+    await t.flingFrom(const Offset(400, 290), const Offset(400, 0), 2000);
+    await t.pumpAndSettle();
+    expect(find.text('POWER'), findsOneWidget);
+    // The page's last card (the connections, at the right of row 2) onto the
+    // speedometer: it takes its place.
+    final g = await t.startGesture(const Offset(768, 124));
+    await g.moveBy(const Offset(-40, 0));
+    await t.pump();
+    await g.moveTo(const Offset(60, 60));
+    await t.pump();
+    await g.up();
+    await t.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('grid'), startsWith('links:1x1;speed:2x2;power:2x2;'));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('grid: a size that would not fit is refused', (t) async {
+    // Two batteries and 31 speedometers fill the 8 pages exactly.
+    final full = ['battery:2x2', 'battery:2x2', for (var k = 0; k < 31; k++) 'speed:4x2'].join(';');
+    final o = Panda()..fromBt({..._driving(), 61: 0, 66: 1});
+    await show(t, {'gridMode': 2, 'grid': full}, o, _bt());
+    await t.longPressAt(const Offset(90, 80));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(90, 80));
+    await t.pumpAndSettle();
+    await t.tap(find.text('   4x2'));
+    await t.pumpAndSettle();
+    expect(find.text('The grid is full: remove a widget first'), findsOneWidget);
+    expect((await SharedPreferences.getInstance()).getString('grid'), full);
+    await t.tap(find.text('OK'));
+    await t.pumpAndSettle();
+    await t.pumpWidget(const SizedBox());
+  });
+}
