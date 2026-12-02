@@ -12,6 +12,16 @@ typedef Change = ({String version, String title, List<String> notes, List<String
 
 const kChangelog = <Change>[
   (
+    version: '1.7.4',
+    title: 'Big and tall widgets',
+    notes: [
+      'Speedometer, power, battery and every figure come in a full-height square that shows the gauge alone, big',
+      'A tall size with a bar for figures, speed, power and battery',
+      'On/off and open figures fill their bars and rings (on green, open amber)',
+    ],
+    shots: ['grid-sizes.jpg'],
+  ),
+  (
     version: '1.7.3',
     title: 'Grid layout',
     notes: [
