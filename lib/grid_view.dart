@@ -1610,7 +1610,6 @@ class _ArcPainter extends CustomPainter {
   bool shouldRepaint(_ArcPainter old) => old.frac != frac || old.color != color;
 }
 
-/// A bar: its track white at 18 %, filled from [lo] as the gauge.
 /// A bar standing up: its track white at 18 %, filled from the foot as [_Bar].
 class _VBar extends StatelessWidget {
   const _VBar(
@@ -1638,6 +1637,7 @@ class _VBar extends StatelessWidget {
   }
 }
 
+/// A bar: its track white at 18 %, filled from [lo] as the gauge.
 class _Bar extends StatelessWidget {
   const _Bar(
       {required this.width,
