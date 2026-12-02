@@ -40,15 +40,16 @@ const kGridTextMax = 1600;
 
 /// One widget: its type, its size (an index into [GwType.sizes]), what it
 /// shows (a stat, a car action ([kCarActions]), three stats, a trip period;
-/// -1 none) and its page (its own: a removal elsewhere moves nothing across
-/// pages).
+/// -1 none) and its place: its page and its cell (col, row; -1 none yet). Its
+/// own: a removal or a smaller size elsewhere moves nothing into it.
 class GridItem {
-  GridItem(this.type, [this.size = 0, List<int>? arg, this.page = 0]) : arg = arg ?? [-1, -1, -1];
+  GridItem(this.type, [this.size = 0, List<int>? arg, this.page = 0, this.col = -1, this.row = -1])
+      : arg = arg ?? [-1, -1, -1];
   final GwType type;
-  int size, page;
+  int size, page, col, row;
   final List<int> arg;
   (int, int) get wh => type.sizes[size];
-  GridItem copy() => GridItem(type, size, List.of(arg), page);
+  GridItem copy() => GridItem(type, size, List.of(arg), page, col, row);
 }
 
 int _actByKey(String key) {
@@ -87,11 +88,11 @@ int _atoi(String s) {
 // strtok's split: empty tokens skipped.
 List<String> _tok(String s, String by) => s.split(by).where((t) => t.isNotEmpty).toList();
 
-/// The layout's text: "type:WxH:arg,arg,arg" widgets, ';' between; a stat by
-/// its key, an action by its "Group|Name", a size as WxH; a "|" between
-/// widgets the next page (a layout without: all on the first, packed over as
-/// they fit). What does not read is left out; an unknown size is the type's
-/// first.
+/// The layout's text: "type:WxH@col,row:arg,arg,arg" widgets, ';' between; a
+/// stat by its key, an action by its "Group|Name", a size as WxH, its place
+/// after "@" (none: placed where it fits); a "|" between widgets the next page
+/// (a layout without: all on the first, packed over as they fit). What does
+/// not read is left out; an unknown size is the type's first.
 List<GridItem> gridParse(String text) {
   final out = <GridItem>[];
   var pg = 0;
@@ -113,6 +114,15 @@ List<GridItem> gridParse(String text) {
         if (t.sizes[i] == (sw, sh)) g.size = i;
       }
     }
+    final at = RegExp(r'@\s*([+-]?\d+),\s*([+-]?\d+)').firstMatch(f[1]); // its place, if written
+    if (at != null) {
+      final pc = int.tryParse(at[1]!) ?? -1, pr = int.tryParse(at[2]!) ?? -1;
+      if (pc >= 0 && pc < 32 && pr >= 0 && pr < kGridRows) {
+        g
+          ..col = pc
+          ..row = pr;
+      }
+    }
     var na = 0, ok = true;
     if (f.length == 3) {
       for (final a in _tok(f[2], ',').take(3)) {
@@ -129,12 +139,13 @@ List<GridItem> gridParse(String text) {
   return out;
 }
 
-/// The list as text, by page (each page's own order kept), a "|" as the page
-/// steps; '' when it would not fit the settings' line (the default set rather
-/// than a cut one).
+/// The list as text, by page, then place row by row (those with none in
+/// their order), a "|" as the page steps; '' when it would not fit the
+/// settings' line (the default set rather than a cut one).
 String gridText(List<GridItem> list) {
+  int key(GridItem g) => g.page * 1024 + (g.row < 0 ? 4 : g.row) * 64 + (g.col < 0 ? 63 : g.col);
   final items = [for (var i = 0; i < list.length; i++) (i, list[i])]
-    ..sort((a, b) => a.$2.page != b.$2.page ? a.$2.page - b.$2.page : a.$1 - b.$1);
+    ..sort((a, b) => key(a.$2) != key(b.$2) ? key(a.$2) - key(b.$2) : a.$1 - b.$1);
   final b = StringBuffer();
   for (var i = 0; i < items.length; i++) {
     final g = items[i].$2;
@@ -142,7 +153,7 @@ String gridText(List<GridItem> list) {
     for (var pg = i > 0 ? items[i - 1].$2.page : 0; pg < g.page; pg++) {
       b.write('${i > 0 || pg > 0 ? ';' : ''}|');
     }
-    b.write('${i > 0 || g.page > 0 ? ';' : ''}${g.type.key}:${w}x$h');
+    b.write('${i > 0 || g.page > 0 ? ';' : ''}${g.type.key}:${w}x$h${g.col >= 0 ? '@${g.col},${g.row}' : ''}');
     for (var a = 0; a < 3 && g.arg[a] >= 0; a++) {
       final s = g.type.statArgs
           ? kBtStats[g.arg[a]].key
@@ -226,13 +237,15 @@ class GridGeom {
 /// in cells (a widget wider than the grid cut to it).
 typedef GridPlace = ({int page, int col, int row, int w, int h});
 
-/// Packs the list: each widget on its own page (the empty ones closed up),
-/// in the first free place there, row by row; one that no longer fits goes on
-/// to the next page (8 at most), and is on that one from then on: each
-/// item's page becomes where it landed (written at the next change). The
-/// ones of a page in their order: none placed before one that went ahead of
-/// it. A widget wider than the grid is cut to it.
-(List<GridPlace>, int) gridPack(List<GridItem> items, int cols) {
+/// Packs the list, each widget at its own place (its page, col, row; the
+/// empty pages closed up): nothing moves into a place another left (a
+/// removal, a smaller size). The one an edit just placed or resized first
+/// ([fix], kept inside the grid); then each whose place is still free; the
+/// rest (no place yet, or pushed by it), in their order, at the first free
+/// place from their own on, row by row, then on later pages (8 at most); none,
+/// off the grid. Each item's page and place become where it landed. A widget
+/// wider than the grid is cut to it.
+(List<GridPlace>, int) gridPack(List<GridItem> items, int cols, {int fix = -1}) {
   final used = List.generate(kGridPages, (_) => List.generate(kGridRows, (_) => List.filled(cols, false)));
   int own(GridItem g) => g.page.clamp(0, kGridPages - 1);
   final has = List.filled(kGridPages, false), comp = List.filled(kGridPages, 0);
@@ -243,51 +256,71 @@ typedef GridPlace = ({int page, int col, int row, int w, int h});
     comp[p] = n;
     if (has[p]) n++;
   }
-  var pages = 1, last = 0;
-  final out = <GridPlace>[];
-  for (var i = 0; i < items.length; i++) {
-    final g = items[i];
-    final (zw, h) = g.wh;
-    final w = min(zw, cols);
-    var page = comp[own(g)];
-    if (i > 0 && g.page == items[i - 1].page && last > page) page = last; // (after the one before it, of its page)
-    int? atR, atC;
-    for (; page < kGridPages; page++) {
-      for (var r = 0; r + h <= kGridRows && atR == null; r++) {
-        for (var c = 0; c + w <= cols && atR == null; c++) {
-          var free = true;
-          for (var y = r; y < r + h && free; y++) {
-            for (var x = c; x < c + w && free; x++) {
-              free = !used[page][y][x];
-            }
+  bool free(int pg, int c, int r, int w, int h) {
+    for (var y = r; y < r + h; y++) {
+      for (var x = c; x < c + w; x++) {
+        if (used[pg][y][x]) return false;
+      }
+    }
+    return true;
+  }
+
+  final out = List<GridPlace?>.filled(items.length, null);
+  var pages = 1;
+  for (var pass = 0; pass < 3; pass++) {
+    for (var i = 0; i < items.length; i++) {
+      if (out[i] != null || (pass == 0 && i != fix) || (pass == 1 && i == fix)) continue;
+      final g = items[i];
+      final (zw, h) = g.wh;
+      final w = min(zw, cols);
+      var pg = comp[own(g)], c = g.col, r = g.row;
+      int? atC, atR;
+      if (pass < 2) { // at its own place
+        if (c < 0 || r < 0) continue;
+        if (pass == 0) { // (the edited one: kept inside)
+          if (c + w > cols) c = cols - w;
+          if (r + h > kGridRows) r = kGridRows - h;
+        }
+        if (c + w > cols || r + h > kGridRows || !free(pg, c, r, w, h)) continue;
+        (atC, atR) = (c, r);
+      } else { // the first free place from its own on, then the later pages
+        int from = c >= 0 && r >= 0 ? r * cols + min(c, cols - 1) : 0;
+        for (; pg < kGridPages && atC == null; pg++, from = 0) {
+          for (var k = from; k < kGridRows * cols && atC == null; k++) {
+            final int y = k ~/ cols, x = k % cols;
+            if (x + w <= cols && y + h <= kGridRows && free(pg, x, y, w, h)) (atC, atR) = (x, y);
           }
-          if (free) (atR, atC) = (r, c);
+        }
+        if (atC == null) {
+          out[i] = (page: -1, col: 0, row: 0, w: w, h: h);
+          continue;
+        }
+        pg--; // (the loop's step past the page it fitted on)
+      }
+      out[i] = (page: pg, col: atC, row: atR!, w: w, h: h);
+      pages = max(pages, pg + 1);
+      for (var y = atR; y < atR + h; y++) {
+        for (var x = atC; x < atC + w; x++) {
+          used[pg][y][x] = true;
         }
       }
-      if (atR != null) break;
-    }
-    if (atR == null) {
-      out.add((page: -1, col: 0, row: 0, w: w, h: h));
-      continue;
-    }
-    out.add((page: page, col: atC!, row: atR, w: w, h: h));
-    last = page;
-    pages = max(pages, page + 1);
-    for (var y = atR; y < atR + h; y++) {
-      for (var x = atC; x < atC + w; x++) {
-        used[page][y][x] = true;
-      }
     }
   }
-  for (var i = 0; i < items.length; i++) {
-    if (out[i].page >= 0) items[i].page = out[i].page; // (where each is now)
+  final places = [for (final p in out) p!];
+  for (var i = 0; i < items.length; i++) { // (where each is now: its place from here on)
+    if (places[i].page >= 0) {
+      items[i]
+        ..page = places[i].page
+        ..col = places[i].col
+        ..row = places[i].row;
+    }
   }
-  return (out, pages);
+  return (places, pages);
 }
 
 /// The layout still fits: its text the settings' line, every widget a page.
-bool gridRoom(List<GridItem> items, int cols) =>
-    (items.isEmpty || gridText(items).isNotEmpty) && gridPack(items, cols).$1.every((p) => p.page >= 0);
+bool gridRoom(List<GridItem> items, int cols, {int fix = -1}) =>
+    gridPack(items, cols, fix: fix).$1.every((p) => p.page >= 0) && (items.isEmpty || gridText(items).isNotEmpty);
 
 /// Always asked for while the grid shows: the gear (a door opens in P only),
 /// the glows over the grid (indicators, brake, blind spots) and the trips,

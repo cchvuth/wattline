@@ -51,7 +51,7 @@ void main() {
       expect(pages, 2);
       expect(p[2].page, 1); // the range on page 2, room on page 1 or not
       // A removal leaves the others where they are: nothing floods across.
-      expect(gridText(l.sublist(1)), 'stat:2x2:power;|;stat:2x1:range');
+      expect(gridText(l.sublist(1)), 'stat:2x2@2,0:power;|;stat:2x1@0,0:range'); // (with their places now)
       // Written by page, each page's own order kept; empty pages closed up.
       final m = gridParse('|;|;stat:1x1:soc;|;stat:1x1:range');
       expect([for (final g in m) g.page], [2, 3]);
@@ -64,7 +64,7 @@ void main() {
       final o = gridParse(List.filled(5, 'speed:4x2').join(';'));
       final (r, _) = gridPack(o, 8);
       expect([for (final x in r) x.page], [0, 0, 0, 0, 1]);
-      expect(gridText(o), '${List.filled(4, 'speed:4x2').join(';')};|;speed:4x2');
+      expect(gridText(o), 'speed:4x2@0,0;speed:4x2@4,0;speed:4x2@0,2;speed:4x2@4,2;|;speed:4x2@0,0');
     });
 
     test('a corrupt layout reads what it can, never throws', () {
@@ -117,7 +117,22 @@ void main() {
       expect((p[3].page, p[3].col, p[3].row), (0, 0, 2)); // the nav: no room for 4 beside the gauges
       expect((p[5].page, p[5].col, p[5].row), (0, 6, 0)); // the 3 in 1 back up beside the battery
       expect((p[8].page, p[8].col, p[8].row), (1, 0, 0)); // the tyres: no 2 rows left, page 2
-      expect((p[9].page, p[9].col, p[9].row), (1, 2, 0)); // and the rest after it, never back
+      expect((p[9].page, p[9].col, p[9].row), (0, 0, 3)); // the next, smaller, in the first free place from the top
+    });
+
+    test('each widget at its place: an edit\'s keeps it, the others make room, nothing rushes in', () {
+      final l = gridParse('speed:2x2@0,0;power:2x2@2,0;battery:2x2@4,0');
+      l[0].size = GwType.speed.sizes.indexOf((4, 2)); // the speedometer wider: power pushed on
+      final (p, _) = gridPack(l, 8, fix: 0);
+      expect([(p[0].col, p[0].row), (p[2].col, p[2].row)], [(0, 0), (4, 0)]);
+      expect((p[1].col, p[1].row), isNot((2, 0)));
+      expect(gridText(l), 'speed:4x2@0,0;battery:2x2@4,0;power:2x2@6,0');
+      l[0].size = 0; // back to 2x2: the room it leaves stays empty
+      final (q, _) = gridPack(l, 8, fix: 0);
+      expect([(q[0].col, q[0].row), (q[1].col, q[1].row), (q[2].col, q[2].row)], [(0, 0), (6, 0), (4, 0)]);
+      expect(gridText(gridParse('speed:2x2@0,0;power:2x2')), 'speed:2x2@0,0;power:2x2');
+      expect(gridParse('clock:1x1@3,2')[0].col, 3);
+      expect(gridParse('clock:1x1@40,9')[0].col, -1); // (outside the grid: none)
     });
 
     test('wider than the grid is cut to it; 8 pages at most', () {

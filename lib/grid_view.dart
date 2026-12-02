@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 
 import 'bt_stats.dart';
@@ -91,8 +92,21 @@ class BtGridState extends State<BtGrid> {
   // the grid's own coordinates), and the card it would drop on.
   int? _dragI, _dropI;
   Offset _grab = Offset.zero, _finger = Offset.zero;
-  bool _dragOn = false, _dragCut = false; // _dragCut: the system took the touch (no drop)
+  bool _dragOn = false;
   Offset _from = Offset.zero;
+  // The drag's finger (followed at the grid's root, so a page turned under
+  // it loses nothing), the last one down; held at a screen edge, the page
+  // turns (a timer); past the last page, a drop starts a new one.
+  int? _dragPointer, _downPointer;
+  Timer? _edgeTimer;
+  int _edgeDir = 0;
+  bool _dragNewPage = false;
+  // The corner handle held: its card, the size nearest the finger, the top-left
+  // one (the card's bottom-right then stays still: its rect at the press).
+  int? _resizeI, _resizePick;
+  bool _resizeTl = false;
+  int _pagesNow = 1; // (the pages as last built)
+  Rect _resizeAnchor = Rect.zero;
 
   int? _pending; // the button whose press is out
   (String, List<_Pick>)? _picker; // the catalogue's panel: its title and rows
@@ -122,6 +136,7 @@ class BtGridState extends State<BtGrid> {
   @override
   void dispose() {
     _tick?.cancel();
+    _edgeTimer?.cancel();
     _pages.dispose();
     if (_edit) widget.onEditing?.call(false); // (gone while editing: the dash may come back)
     super.dispose();
@@ -134,9 +149,11 @@ class BtGridState extends State<BtGrid> {
       _undo = null; // (an edit's own changes only)
       _editTouch = DateTime.now();
       _picker = null;
-      _dragI = _dropI = null;
+      _dragI = _dropI = _resizeI = _resizePick = null;
       _dragOn = false;
     });
+    _edgeTimer?.cancel(); // (no page turned for a drag that ended with it)
+    _edgeTimer = null;
     widget.onEditing?.call(on);
   }
 
@@ -161,7 +178,9 @@ class BtGridState extends State<BtGrid> {
 
   /// Kept if the grid still has room (every widget on a page, the text the
   /// settings' line), else as it was and said.
-  void _commitChecked(List<GridItem> l) => gridRoom(l, _cols) ? _commit(l) : _full();
+  /// [fix]: the widget the edit just placed or resized (it keeps its place;
+  /// the others make room, or keep theirs when it shrinks).
+  void _commitChecked(List<GridItem> l, {int fix = -1}) => gridRoom(l, _cols, fix: fix) ? _commit(l) : _full();
 
   List<GridItem> _copy() => [for (final g in _items) g.copy()];
 
@@ -174,6 +193,7 @@ class BtGridState extends State<BtGrid> {
           _items = gridLoad(widget.layout, geom.cols);
         }
         final (places, pages) = gridPack(_items, geom.cols);
+        _pagesNow = pages;
         if (_page >= pages) _page = pages - 1;
         final fields = gridFields(_items, places, _page);
         if (_fieldsSaid == null || !_listEq(fields, _fieldsSaid!)) {
@@ -192,7 +212,20 @@ class BtGridState extends State<BtGrid> {
         }
         return Listener(
           // (any touch while editing holds the edit mode a minute more)
-          onPointerDown: (_) => _editTouch = DateTime.now(),
+          onPointerDown: (e) {
+            _editTouch = DateTime.now();
+            _downPointer = e.pointer;
+          },
+          onPointerMove: (e) {
+            if (_dragOn && e.pointer == _dragPointer) _dragMove(g, e.position, pages);
+          },
+          onPointerUp: (e) {
+            if (_dragOn && e.pointer == _dragPointer) _dragEnd(g);
+          },
+          onPointerCancel: (e) {
+            if (_dragOn && e.pointer == _dragPointer) _dragEnd(g, cut: true); // (the system took it: no drop)
+            if (_resizeI != null) setState(() => _resizeI = _resizePick = null); // (nor a size)
+          },
           child: Stack(key: _key, children: [
             PageView.builder(
               controller: _pages,
@@ -217,8 +250,10 @@ class BtGridState extends State<BtGrid> {
                 ),
                 // Keyed, and the one being dragged kept in its place unseen:
                 // its gesture lives on to the drop.
+                // (the one being resized over the others: keyed, it keeps its gesture)
                 for (var i = 0; i < _items.length; i++)
-                  if (places[i].page == p) _card(g, i, places[i]),
+                  if (places[i].page == p && i != _resizeI) _card(g, i, places[i]),
+                if (_resizeI case final r? when r < _items.length && places[r].page == p) _card(g, r, places[r]),
               ]),
             ),
             // The card being dragged, over everything, under the finger.
@@ -274,15 +309,26 @@ class BtGridState extends State<BtGrid> {
       p.h * geom.ch + (p.h - 1) * GridGeom.gap);
 
   Widget _card(_G g, int i, GridPlace p, {Offset? at}) {
-    final item = _items[i], r = _rect(g.geom, p);
+    final item = _items[i];
+    final resizing = _resizeI == i && _resizePick != null;
+    if (resizing) { // (the size nearest the finger, live; from the top-left: its bottom-right kept still)
+      final (zw, zh) = item.type.sizes[_resizePick!];
+      final w = min(zw, g.geom.cols);
+      p = _resizeTl
+          ? (page: p.page, col: max(0, p.col + p.w - w), row: max(0, p.row + p.h - zh), w: w, h: zh)
+          : (page: p.page, col: p.col, row: p.row, w: w, h: zh);
+    }
+    final r = _rect(g.geom, p);
     final w = r.width, h = r.height;
     final act = item.type == GwType.act;
     final lifted = at != null;
-    final fill = lifted ? const Color(0x33FFFFFF) : act ? g.ctlFill : g.cardFill;
+    final base = act ? g.ctlFill : g.cardFill;
+    // (being resized: opaque over the cards it grows over)
+    final fill = lifted ? const Color(0x33FFFFFF) : resizing ? Color.alphaBlend(base, Colors.black) : base;
     // Its edge: the edit mode's outline (the accent on the card dragged and
     // the one it would drop on); a button's press out, the accent; a
     // button's hairline; none.
-    final edge = _edit && (i == _dropI || lifted)
+    final edge = _edit && (i == _dropI || lifted || resizing)
         ? Border.all(color: kAccent, width: 2)
         : _edit
             ? Border.all(color: _w38, width: 1.5)
@@ -293,7 +339,12 @@ class BtGridState extends State<BtGrid> {
                     : null;
     final radius = BorderRadius.circular(g.ch * 0.12);
     Widget body = SizedBox(width: w, height: h, child: Stack(clipBehavior: Clip.none, children: _content(g, i, p, w, h)));
-    if (_edit) body = IgnorePointer(child: body); // (its options: the menu too)
+    if (_edit) { // (its options: the menu too); a corner handle to resize it
+      body = Stack(children: [
+        IgnorePointer(child: body),
+        if (item.type.sizes.length > 1 && !lifted) ...[_handle(g, i, r), _handle(g, i, r, tl: true)],
+      ]);
+    }
     Widget c = DecoratedBox(
       decoration: BoxDecoration(
         color: fill,
@@ -302,23 +353,16 @@ class BtGridState extends State<BtGrid> {
         boxShadow: lifted ? [BoxShadow(color: const Color(0xB3000000), blurRadius: g.ch * 0.2)] : null,
       ),
       child: _edit
-          ? Listener(
-              onPointerCancel: (_) => _dragCut = true, // (before the recogniser's end: no drop)
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  _editTouch = DateTime.now();
-                  _menu(i);
-                },
-                onPanStart: (d) => _dragStart(g, i, r, d.globalPosition),
-                onPanUpdate: (d) => _dragMove(g, d.globalPosition),
-                onPanEnd: (_) => _dragEnd(g),
-                onPanCancel: () => setState(() {
-                  _dragI = _dropI = null;
-                  _dragOn = false;
-                }),
-                child: body,
-              ),
+          ? GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                _editTouch = DateTime.now();
+                _menu(i);
+              },
+              // (the drag then followed at the grid's root: see build; grabbed where the finger went down)
+              dragStartBehavior: DragStartBehavior.down,
+              onPanStart: (d) => _dragStart(g, i, r, d.globalPosition),
+              child: body,
             )
           : Material(
               type: MaterialType.transparency,
@@ -340,10 +384,11 @@ class BtGridState extends State<BtGrid> {
     return Positioned(key: lifted ? null : ValueKey('card$i'), left: o.dx, top: o.dy, width: w, height: h, child: c);
   }
 
-  // ---- drag and drop: a card follows the finger once it has moved a little;
-  // dropped on another, it takes that one's place in the list (the others
-  // move along); on an empty spot, it goes after the page's last; at the
-  // screen's left or right edge, towards the page before or after.
+  // ---- drag and drop: a card follows the finger once it has moved a little,
+  // over every page; dropped, it takes the cells under its corner (the nearest
+  // cell, kept inside the grid) on the page shown, and whatever is there makes
+  // room (onto a widget of its size at that place, the two swap places); held
+  // at a screen edge, the page turns; past the last page, a new one.
 
   void _dragStart(_G g, int i, Rect r, Offset global) {
     final p = _local(global);
@@ -351,7 +396,9 @@ class BtGridState extends State<BtGrid> {
     setState(() {
       _dragI = i;
       _dragOn = true;
-      _dragCut = false;
+      _dragPointer = _downPointer;
+      _dragNewPage = false;
+      _edgeDir = 0;
       _from = p;
       _finger = p;
       _grab = p - r.topLeft;
@@ -359,14 +406,50 @@ class BtGridState extends State<BtGrid> {
     });
   }
 
-  void _dragMove(_G g, Offset global) {
-    if (_dragI == null) return;
+  /// The cells a card [w] x [h] grabbed at [_grab] lands on, let go at [p]:
+  /// its corner's nearest cell, kept inside the grid.
+  (int, int) _landing(GridGeom geom, Offset p, int w, int h) => (
+        ((p.dx - _grab.dx - geom.x0) / (geom.cw + GridGeom.gap)).round().clamp(0, geom.cols - w),
+        ((p.dy - _grab.dy - geom.y0) / (geom.ch + GridGeom.gap)).round().clamp(0, kGridRows - h),
+      );
+
+  void _dragMove(_G g, Offset global, int pages) {
+    final i = _dragI;
+    if (i == null) return;
     final p = _local(global);
     final (places, _) = gridPack(_items, g.geom.cols);
+    // The widget at the cells it would land on: outlined.
+    final (dc, dr) = _landing(g.geom, p, places[i].w, places[i].h);
     int? drop;
-    for (var j = 0; j < _items.length; j++) {
-      if (j == _dragI || places[j].page != _page) continue;
-      if (_rect(g.geom, places[j]).contains(p)) drop = j;
+    for (var j = 0; j < _items.length && !_dragNewPage; j++) {
+      final q = places[j];
+      if (j != i && q.page == _page && q.col < dc + places[i].w && dc < q.col + q.w && q.row < dr + places[i].h && dr < q.row + q.h) {
+        drop = j;
+      }
+    }
+    // Held at the screen's left or right edge (0.6 s): the page before or
+    // after turns under it, again while held; past the last, a new page.
+    final wid = g.geom.width, dir = p.dx < wid * 0.06 ? -1 : p.dx > wid * 0.94 ? 1 : 0;
+    if (dir != _edgeDir) {
+      _edgeDir = dir;
+      _dragNewPage = false;
+      _edgeTimer?.cancel();
+      _edgeTimer = dir == 0
+          ? null
+          : Timer.periodic(const Duration(milliseconds: 600), (_) {
+              if (!mounted || !_dragOn) return;
+              final (_, n) = gridPack(_items, GridGeom(wid, g.geom.height).cols);
+              setState(() {
+                if (_edgeDir < 0 && _page > 0) {
+                  _dragNewPage = false;
+                  _pages.jumpToPage(_page - 1);
+                } else if (_edgeDir > 0 && _page + 1 < n) {
+                  _pages.jumpToPage(_page + 1);
+                } else if (_edgeDir > 0 && n < kGridPages) {
+                  _dragNewPage = true; // (dropped now: a page of its own)
+                }
+              });
+            });
     }
     setState(() {
       _finger = p;
@@ -374,41 +457,119 @@ class BtGridState extends State<BtGrid> {
     });
   }
 
-  void _dragEnd(_G g) {
+  /// Dropped: at the cells under the card as let go (its corner to the
+  /// nearest cell, kept inside the grid), on the page shown or, held past the
+  /// last, a new one; whatever is there makes room; onto a widget of its size
+  /// at that place, the two swap places. [cut]: the system took the touch, no
+  /// drop.
+  void _dragEnd(_G g, {bool cut = false}) {
     final i = _dragI;
+    _edgeTimer?.cancel();
+    _edgeTimer = null;
     if (i == null) return;
-    final p = _finger, moved = (p - _from).distance > g.ch * 0.15, cut = _dragCut;
+    final p = _finger, moved = (p - _from).distance > g.ch * 0.15, newPage = _dragNewPage;
     setState(() {
-      _dragI = _dropI = null;
-      _dragOn = _dragCut = false;
+      _dragI = _dropI = _dragPointer = null;
+      _dragOn = _dragNewPage = false;
+      _edgeDir = 0;
     });
-    if (!moved || cut) return; // (a drag cut short: the card back in its place)
-    final (places, _) = gridPack(_items, g.geom.cols);
-    int? to;
-    var first = -1, last = -1;
-    for (var j = 0; j < _items.length; j++) {
-      if (places[j].page != _page) continue;
-      if (first < 0) first = j;
-      last = j;
-      if (j != i && _rect(g.geom, places[j]).contains(p)) to = j;
+    if (!moved || cut || !_edit) return; // (a drag cut short, or the edit mode gone: the card back in its place)
+    final geom = g.geom;
+    final (places, pages) = gridPack(_items, geom.cols);
+    final w = places[i].w, h = places[i].h;
+    // (a new page: from its top-left corner, and shown)
+    final (c, r) = newPage ? (0, 0) : _landing(geom, p, w, h);
+    final npg = newPage ? pages : _page;
+    if (newPage) { // (shown once it is there)
+      _page = npg;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pages.hasClients && npg < _pagesNow) _pages.jumpToPage(npg);
+      });
     }
-    final wid = g.geom.width;
-    // The page it goes on: the card's it was dropped on, or the one shown;
-    // at an edge the page before or after.
-    var pg = to != null ? _items[to].page : _page;
-    if (to == null && p.dx < wid * 0.05) {
-      to = first > 0 ? first - 1 : 0; // towards the page before
-      pg = max(0, _page - 1);
-    } else if (to == null && p.dx > wid * 0.95) {
-      to = last + 1 < _items.length ? last + 1 : _items.length - 1; // towards the page after
-      pg = min(kGridPages - 1, _page + 1);
-    } else {
-      to ??= last; // after the page's last
+    final l = _copy();
+    for (var j = 0; j < l.length; j++) { // onto a widget of its size, at its place: the two swap places
+      final q = places[j];
+      if (j != i && q.page == npg && q.col == c && q.row == r && q.w == w && q.h == h) {
+        l[j]
+          ..page = l[i].page
+          ..col = l[i].col
+          ..row = l[i].row;
+        break;
+      }
     }
-    if (to < 0) return;
-    final l = _copy(), w = l.removeAt(i);
-    l.insert(to, w..page = pg);
-    _commitChecked(l);
+    l[i]
+      ..page = npg
+      ..col = c
+      ..row = r;
+    _commitChecked(l, fix: i);
+  }
+
+  // ---- the corner handle: dragged, the card takes the size nearest the
+  // finger (from its top-left), live; lifted, that size is kept (if the grid
+  // has room). Its press is no tap and no drag of the card.
+
+  /// [tl]: the top-left handle (the card's bottom-right stays still).
+  Widget _handle(_G g, int i, Rect r, {bool tl = false}) {
+    final hs = max(g.ch * 0.3, 36.0);
+    void pick(Offset global) {
+      final p = _local(global), geom = g.geom, item = _items[i], a = _resizeAnchor;
+      final dw = ((tl ? a.right - p.dx : p.dx - r.left) + GridGeom.gap) / (geom.cw + GridGeom.gap);
+      final dh = ((tl ? a.bottom - p.dy : p.dy - r.top) + GridGeom.gap) / (geom.ch + GridGeom.gap);
+      var best = double.infinity, k = item.size;
+      for (var j = 0; j < item.type.sizes.length; j++) { // (the smaller on a tie; never wider than the columns)
+        final (zw, zh) = item.type.sizes[j];
+        final d = (zw - dw).abs() + (zh - dh).abs() + zw * zh * 0.001;
+        if (zw <= geom.cols && d < best) (best, k) = (d, j);
+      }
+      _editTouch = DateTime.now();
+      if (k != _resizePick) setState(() => _resizePick = k);
+    }
+
+    void done(bool keep) {
+      final k = _resizePick;
+      if (!mounted) return;
+      setState(() => _resizeI = _resizePick = null);
+      if (!keep || k == null || !_edit) return; // (as it was; the edit mode gone meanwhile)
+      if (k == _items[i].size) return _menu(i); // (no size change: a tap on the corner, the widget's menu)
+      final l = _copy(), it = l[i], cols = g.geom.cols;
+      if (tl) { // (its bottom-right where it was)
+        final (ow, oh) = it.wh;
+        final (nw, nh) = it.type.sizes[k];
+        final int c = it.col + (ow < cols ? ow : cols) - (nw < cols ? nw : cols), r = it.row + oh - nh;
+        it
+          ..col = max(0, c)
+          ..row = max(0, r);
+      }
+      it.size = k;
+      _commitChecked(l, fix: i); // (it keeps its place: the others make room, or keep theirs)
+    }
+
+    return Positioned(
+      right: tl ? null : 0,
+      bottom: tl ? null : 0,
+      left: tl ? 0 : null,
+      top: tl ? 0 : null,
+      width: hs,
+      height: hs,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _menu(i), // (the handles cover much of a 1x1: a tap there is still the menu)
+        onPanStart: (d) {
+          setState(() {
+            _resizeI = i;
+            _resizePick = _items[i].size;
+            _resizeTl = tl;
+            _resizeAnchor = r;
+          });
+          pick(d.globalPosition);
+        },
+        onPanUpdate: (d) => pick(d.globalPosition),
+        onPanEnd: (_) => done(true),
+        onPanCancel: () => done(false),
+        // the card's own corner drawn thick in the accent, over its edit edge
+        child: CustomPaint(painter: _CornerPainter(g.ch * 0.12, max(g.ch * 0.035, 3.0), tl: tl)),
+      ),
+    );
   }
 
   // ---- taps
@@ -474,7 +635,7 @@ class BtGridState extends State<BtGrid> {
         _Pick('${z == g.size ? '• ' : '   '}${g.type.sizes[z].$1}x${g.type.sizes[z].$2}', onTap: () {
           final l = _copy();
           l[i].size = z;
-          _commitChecked(l);
+          _commitChecked(l, fix: i);
         }),
       if (g.type == GwType.stat || g.type == GwType.act)
         _Pick('Show another', onTap: () => _pickGroup(g.type, change: i, slot: 0)),
@@ -487,19 +648,8 @@ class BtGridState extends State<BtGrid> {
           widget.onTripSave?.call();
         }),
       if (i > 0)
-        _Pick('Move earlier', onTap: () {
-          final l = _copy(), t = l[i];
-          l[i] = l[i - 1];
-          l[i - 1] = t..page = l[i].page; // (onto its neighbour's page)
-          _commitChecked(l);
-        }),
-      if (i + 1 < _items.length)
-        _Pick('Move later', onTap: () {
-          final l = _copy(), t = l[i];
-          l[i] = l[i + 1];
-          l[i + 1] = t..page = l[i].page;
-          _commitChecked(l);
-        }),
+        _Pick('Move earlier', onTap: () => _swapPlaces(i, i - 1)),
+      if (i + 1 < _items.length) _Pick('Move later', onTap: () => _swapPlaces(i, i + 1)),
       // (none left would be the default set again)
       if (_items.length > 1) _Pick('Remove', red: true, onTap: () => _commit(_copy()..removeAt(i))),
     ];
@@ -510,6 +660,21 @@ class BtGridState extends State<BtGrid> {
                 ? kCarActions[g.arg[0]].name
                 : g.type.name,
         rows);
+  }
+
+  /// Its place and its list neighbour's swapped; it keeps the new one.
+  void _swapPlaces(int i, int j) {
+    final l = _copy(), a = l[i], b = l[j];
+    final (pg, c, r) = (a.page, a.col, a.row);
+    a
+      ..page = b.page
+      ..col = b.col
+      ..row = b.row;
+    b
+      ..page = pg
+      ..col = c
+      ..row = r;
+    _commitChecked(l, fix: i);
   }
 
   void _show(String title, List<_Pick> rows) => setState(() => _picker = (title, rows));
@@ -523,7 +688,10 @@ class BtGridState extends State<BtGrid> {
       l[change] = g;
     } else {
       if (l.length >= kGridMax) return _full();
-      l.add(g..page = _page); // (on the page shown)
+      l.add(g // (on the page shown, where it first fits)
+        ..page = _page
+        ..col = -1
+        ..row = -1);
     }
     _commitChecked(l);
   }
@@ -1608,6 +1776,44 @@ class _ArcPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ArcPainter old) => old.frac != frac || old.color != color;
+}
+
+/// A card's bottom-right corner ([tl]: its top-left), its two edges and the
+/// round between, [width] thick, flush with the card's outer edge (the resize
+/// handles' look).
+class _CornerPainter extends CustomPainter {
+  const _CornerPainter(this.radius, this.width, {this.tl = false});
+  final double radius, width;
+  final bool tl;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final i = width / 2, r = max(0.0, radius - i);
+    final Path path;
+    if (tl) {
+      path = Path()
+        ..moveTo(i, size.height)
+        ..lineTo(i, i + r)
+        ..arcToPoint(Offset(i + r, i), radius: Radius.circular(r))
+        ..lineTo(size.width, i);
+    } else {
+      final x = size.width - i, y = size.height - i;
+      path = Path()
+        ..moveTo(x, 0)
+        ..lineTo(x, y - r)
+        ..arcToPoint(Offset(x - r, y), radius: Radius.circular(r))
+        ..lineTo(0, y);
+    }
+    canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..color = kAccent);
+  }
+
+  @override
+  bool shouldRepaint(_CornerPainter old) => old.radius != radius || old.width != width || old.tl != tl;
 }
 
 /// A bar standing up: its track white at 18 %, filled from the foot as [_Bar].

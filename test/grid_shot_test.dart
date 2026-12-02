@@ -265,7 +265,7 @@ void main() {
     await t.pumpAndSettle();
     final prefs = await SharedPreferences.getInstance();
     // (on the page shown, in its free row; the second page's after the "|")
-    expect(prefs.getString('grid'), endsWith(';|;stat:2x1:imbalance')); // (both pages full: a third)
+    expect(prefs.getString('grid'), endsWith(';|;stat:2x1@0,0:imbalance')); // (both pages full: a third)
     // Dragging the speedometer onto the power gauge: they swap places.
     final g = await t.startGesture(const Offset(60, 60));
     await g.moveBy(const Offset(40, 0));
@@ -275,7 +275,7 @@ void main() {
     await shot(t, key, 'dragged');
     await g.up();
     await t.pumpAndSettle();
-    expect(prefs.getString('grid'), startsWith('power:2x2;speed:2x2;'));
+    expect(prefs.getString('grid'), startsWith('power:2x2@0,0;speed:2x2@2,0;')); // (same size: swapped)
     // A drag the system cancels drops nothing.
     final c = await t.startGesture(const Offset(250, 70));
     await c.moveBy(const Offset(40, 0));
@@ -284,7 +284,7 @@ void main() {
     await t.pump();
     await c.cancel();
     await t.pumpAndSettle();
-    expect(prefs.getString('grid'), startsWith('power:2x2;speed:2x2;'));
+    expect(prefs.getString('grid'), startsWith('power:2x2@0,0;speed:2x2@2,0;')); // (same size: swapped)
     await t.tap(find.text('Done'));
     await t.pumpAndSettle();
     expect(find.text('Add widget'), findsNothing);
@@ -294,16 +294,17 @@ void main() {
   testWidgets('grid: a long press off the cards, pages swiped while editing, the last card dragged', (t) async {
     final o = Panda()..fromBt({..._driving(), 61: 0, 66: 1});
     await show(t, {'gridMode': 2, 'grid': _gappy}, o, _bt());
-    // The first page's foot row is empty (the tyres went to page 2).
-    await t.longPressAt(const Offset(400, 330));
+    // The first page's foot row has room at its right (the tyres went to
+    // page 2, the smaller ones filled the rest).
+    await t.longPressAt(const Offset(768, 330));
     await t.pumpAndSettle();
     expect(find.text('Add widget'), findsOneWidget);
     // A swipe off the cards turns the page; a page not shown is not built.
-    await t.flingFrom(const Offset(400, 290), const Offset(-400, 0), 2000);
+    await t.flingFrom(const Offset(768, 290), const Offset(-400, 0), 2000);
     await t.pumpAndSettle();
-    expect(find.text('RANGE'), findsOneWidget);
+    expect(find.byIcon(Icons.wifi), findsNothing); // (the first page's connections not built)
     expect(find.text('POWER'), findsNothing);
-    await t.flingFrom(const Offset(400, 290), const Offset(400, 0), 2000);
+    await t.flingFrom(const Offset(768, 290), const Offset(400, 0), 2000);
     await t.pumpAndSettle();
     expect(find.text('POWER'), findsOneWidget);
     // The page's last card (the connections, at the right of row 2) onto the
@@ -316,7 +317,7 @@ void main() {
     await g.up();
     await t.pumpAndSettle();
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('grid'), startsWith('links:1x1;speed:2x2;power:2x2;'));
+    expect(prefs.getString('grid'), startsWith('links:1x1@0,0;')); // (where it was let go; the others made room)
     await t.pumpWidget(const SizedBox());
   });
 
@@ -331,7 +332,7 @@ void main() {
     await t.tap(find.text('   4x2'));
     await t.pumpAndSettle();
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('grid'), startsWith('speed:4x2;'));
+    expect(prefs.getString('grid'), startsWith('speed:4x2@0,0;'));
     await t.tap(find.text('Undo'));
     await t.pumpAndSettle();
     expect(prefs.getString('grid'), ''); // the default set, as it was
@@ -370,8 +371,92 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Remove'));
     await t.pumpAndSettle();
-    expect((await SharedPreferences.getInstance()).getString('grid'), 'stat:2x2:power;|;stat:2x1:range');
+    expect((await SharedPreferences.getInstance()).getString('grid'), 'stat:2x2@2,0:power;|;stat:2x1@0,0:range');
     expect(find.text('RANGE'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('grid: the corner handle resizes; a card held at the edge turns the page', (t) async {
+    final o = Panda()..fromBt({..._driving(), 61: 0, 66: 1});
+    final key = await show(t, {'gridMode': 2}, o, _bt());
+    await t.longPressAt(const Offset(60, 60));
+    await t.pumpAndSettle();
+    await shot(t, key, 'handles');
+    // The speedometer's handle (its card 2x2 from the top-left) drawn to twice
+    // its width: 4x2, kept.
+    final h = await t.startGesture(const Offset(195, 152));
+    await h.moveBy(const Offset(30, 0));
+    await t.pump();
+    await h.moveTo(const Offset(409, 161));
+    await t.pump();
+    await shot(t, key, 'handle-resizing');
+    await h.up();
+    await t.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('grid'), startsWith('speed:4x2@0,0;'));
+    await t.tap(find.text('Undo'));
+    await t.pumpAndSettle();
+    expect(prefs.getString('grid'), '');
+    // A tap on a handle is still the widget's menu.
+    await t.tapAt(const Offset(195, 152));
+    await t.pumpAndSettle();
+    expect(find.text('Speedometer'), findsOneWidget);
+    await t.tapAt(const Offset(4, 4));
+    await t.pumpAndSettle();
+    // The speedometer held at the right edge: the next page turns under it;
+    // dropped there, it is on a later page (after a "|").
+    final d = await t.startGesture(const Offset(60, 60));
+    await d.moveBy(const Offset(40, 0));
+    await t.pump();
+    await d.moveTo(const Offset(805, 120));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 700));
+    await t.pump();
+    await shot(t, key, 'dragged-page');
+    // Held on past the last page: dropped, it starts a new one, from its
+    // corner, and that page shows.
+    await t.pump(const Duration(milliseconds: 700));
+    await t.pump();
+    await d.up();
+    await t.pumpAndSettle();
+    final text = prefs.getString('grid')!;
+    expect(text.indexOf('speed:2x2'), greaterThan(text.indexOf('|')));
+    expect(text, endsWith(';|;speed:2x2@0,0'));
+    expect(find.text('km/h'), findsOneWidget);
+    await shot(t, key, 'dropped-new-page');
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('grid: the top-left handle resizes, the bottom-right corner kept still', (t) async {
+    final o = Panda()..fromBt({..._driving(), 61: 0, 66: 1});
+    final key = await show(t, {'gridMode': 2, 'grid': 'stat:2x2@2,0:range'}, o, _bt());
+    await t.longPressAt(const Offset(300, 100));
+    await t.pumpAndSettle();
+    final h = await t.startGesture(const Offset(225, 20)); // its top-left handle
+    await h.moveBy(const Offset(-30, 0));
+    await t.pump();
+    await h.moveTo(const Offset(22, 20)); // a card's width to the left
+    await t.pump();
+    await shot(t, key, 'tl-edit');
+    await h.up();
+    await t.pumpAndSettle();
+    expect((await SharedPreferences.getInstance()).getString('grid'), 'stat:4x2@0,0:range');
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('grid: dropped onto a widget of its size, the two swap places', (t) async {
+    final o = Panda()..fromBt({..._driving(), 61: 0, 66: 1});
+    await show(t, {'gridMode': 2, 'grid': 'speed:2x2@0,0;power:2x2@2,0;battery:2x2@4,0'}, o, _bt());
+    await t.longPressAt(const Offset(60, 60));
+    await t.pumpAndSettle();
+    final d = await t.startGesture(const Offset(60, 60));
+    await d.moveBy(const Offset(40, 0));
+    await t.pump();
+    await d.moveTo(const Offset(470, 62)); // the speedometer's corner over the battery's
+    await t.pump();
+    await d.up();
+    await t.pumpAndSettle();
+    expect((await SharedPreferences.getInstance()).getString('grid'), 'battery:2x2@0,0;power:2x2@2,0;speed:2x2@4,0');
     await t.pumpWidget(const SizedBox());
   });
 
