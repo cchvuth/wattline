@@ -177,14 +177,37 @@ String btStatWord(int stat, double v) {
   };
 }
 
-/// Every stat's value now (NaN: not pushed), as bt_stats_eval.c makes them:
-/// Panda's figures where it decodes the field (bounds checked, units turned),
-/// the rest straight from the Commander's fields. With WiFi live (the grid
-/// "always") the stream's figures where the car state has them.
-List<double> btStatsEval(Panda c) {
+/// The grid's car state for [o]: a [Panda] only the Commander's pushes write,
+/// beside the dash's own (which takes the WiFi stream first), as the screens'
+/// bridge.c keeps one: no WiFi value in any grid figure. The car and the
+/// units are [o]'s; Bluetooth gone, its values go too.
+Panda btCar(Panda o) {
+  final m = o.btData;
+  var c = _btCars[o];
+  // Bluetooth gone: a fresh state (its last session's values are not current)
+  if (m == null && c?.btData != null) c = null;
+  c ??= _btCars[o] = Panda();
+  c
+    ..car = o.car
+    ..kmPick = o.kmPick
+    ..carKph = o.carKph
+    ..fahrenheitPick = o.fahrenheitPick
+    ..psiPick = o.psiPick
+    ..kph = o.kph;
+  if (m != null) c.fromBt(m);
+  return c;
+}
+
+final _btCars = Expando<Panda>('btCar');
+
+/// Every stat's value now (NaN: not pushed), as bt_stats_eval.c makes them,
+/// from Bluetooth alone ([btCar]): Panda's figures where it decodes the
+/// field (bounds checked, units turned), the rest straight from the
+/// Commander's fields.
+List<double> btStatsEval(Panda o) {
+  final c = btCar(o);
   final out = List<double>.filled(kBtStats.length, double.nan);
   final bt = c.btData ?? const <int, Object>{};
-  final wl = c.wifiLive;
   bool has(int f) => bt.containsKey(f);
   int? raw(int f) => switch (bt[f]) { final int v => v, _ => null };
   int? zig(int f) => switch (raw(f)) { final v? => (v >> 1) ^ -(v & 1), _ => null }; // sint32 comes zigzagged
@@ -228,11 +251,7 @@ List<double> btStatsEval(Panda c) {
   final v = u(28, 0.01), a = z(29, -0.1); // the current's sign flipped: a draw positive
   set('pack_v', v);
   set('pack_a', a);
-  if (!v.isNaN && !a.isNaN) {
-    set('power', v * a / 1000);
-  } else if (wl) {
-    set('power', d(c.packKw)); // the grid with WiFi live ("always"): the stream's
-  }
+  if (!v.isNaN && !a.isNaN) set('power', v * a / 1000);
   set('max_discharge', u(33, 0.01));
   set('max_regen', d(c.regenMaxKw));
   set('lv_v', z(77, 0.01)); // the charging group's three are zigzagged
@@ -243,7 +262,7 @@ List<double> btStatsEval(Panda c) {
   set('regen_total', u(47, 0.001));
   set('used_total', u(48, 0.001));
 
-  if (has(61) || wl) set('speed', c.speed);
+  if (has(61)) set('speed', c.speed);
   set('front_kw', c.car.rwd ? double.nan : d(c.frontKw));
   set('rear_kw', d(c.rearKw));
   set('pedal', d(c.pedalPct));
@@ -251,7 +270,7 @@ List<double> btStatsEval(Panda c) {
   set('stator_f', c.car.rwd ? double.nan : z(58, 1));
   set('stator_r', z(59, 1));
   if (const {'P', 'R', 'N', 'D'}.contains(c.gear)) set('gear', c.gear.codeUnitAt(0).toDouble());
-  if (has(65) || wl) set('brake', flag(c.braking));
+  if (has(65)) set('brake', flag(c.braking));
 
   set('outside', d(c.outsideC));
   set('cabin', d(c.cabinC1));
@@ -260,9 +279,9 @@ List<double> btStatsEval(Panda c) {
   set('ac', on(102));
   set('recirc', switch (raw(101)) {
     final x? => flag(x & 0x7f == 1),
-    _ => wl ? flag(c.hvacOn && c.recircOn) : double.nan,
+    _ => double.nan,
   });
-  if (has(98) || wl) set('defog', c.defog == null ? 0 : c.defog == 'DEFROST' ? 2 : 1);
+  if (has(98)) set('defog', c.defog == null ? 0 : c.defog == 'DEFROST' ? 2 : 1);
   for (var i = 0; i < 5; i++) {
     out[_byKey['seat_fl']! + i] = u(93 + i, 1);
   }
@@ -277,12 +296,12 @@ List<double> btStatsEval(Panda c) {
   set('speed_limit', d(c.speedLimit));
   set('follow', u(109, 1));
   if (c.handsOn case final h? when has(108)) set('hands_on', h.toDouble());
-  set('blind_l', has(106) || wl ? flag(c.blindL) : double.nan);
-  set('blind_r', has(107) || wl ? flag(c.blindR) : double.nan);
+  set('blind_l', has(106) ? flag(c.blindL) : double.nan);
+  set('blind_r', has(107) ? flag(c.blindR) : double.nan);
 
   final door = [c.doorFL, c.doorFR, c.doorRL, c.doorRR, c.frunk, c.trunk];
   for (var i = 0; i < 6; i++) {
-    out[bsDoorFl + i] = has(113 + i) || wl ? flag(door[i]) : double.nan;
+    out[bsDoorFl + i] = has(113 + i) ? flag(door[i]) : double.nan;
   }
   set('locked', on(119));
   set('low_beam', lamp(81));

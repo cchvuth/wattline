@@ -485,7 +485,7 @@ class Commander extends ChangeNotifier {
 
     ready = true;
     // a page turned during the dial: the grid's fields now (nothing when they match)
-    if (_level == _full && !dash && !_borrowed) _gridSubscribeIn(Duration.zero);
+    if (_level != _none && !dash && !_borrowed) _gridSubscribeIn(Duration.zero);
     _parked = false; // approved after all: reconnects on its own again
     _set(_link, 'ready'); // [link] says what the session carries
     // Borrowed: back to the Dash after the last press. Unasked (the Dash
@@ -596,7 +596,7 @@ class Commander extends ChangeNotifier {
       (_, st) = replyStatus(sec.crypt(await _rpc(
           cmd, sec.crypt(subscribeRequest([for (final f in fields) if (!_newer.contains(f)) f])))));
     }
-    pushInfo = 'subscribed${level == _full ? _gridFields.isEmpty ? '' : ' to the grid\'s ${fields.length} fields' : _wifiLive ? ' to the route and recirculation only (WiFi is live)' : ' to the route and recirculation only (WiFi was, just now)'}, '
+    pushInfo = 'subscribed${_gridFields.isNotEmpty ? ' to the grid\'s ${fields.length} fields' : level == _full ? '' : _wifiLive ? ' to the route and recirculation only (WiFi is live)' : ' to the route and recirculation only (WiFi was, just now)'}, '
         '${st < _statuses.length ? _statuses[st] : 'status $st'}';
     // The Commander pushes a field when it changes: a route set before we
     // connected, parked, might never come. This asks it to push what it
@@ -617,13 +617,15 @@ class Commander extends ChangeNotifier {
   /// it; with the grid showing, only what its shown widgets need, besides
   /// what WiFi lacks (the route, recirculation and the massage the rest of
   /// the dash reads) and [_gridAlways].
-  List<int> _fieldsFor(int level) => level == _lean
-      ? _wifiLacks
-      : _gridFields.isEmpty
-          ? _allFields
-          : ({..._wifiLacks, ..._gridAlways, ..._gridFields}.toList()..sort());
+  /// The grid takes no WiFi values: with WiFi live (lean) its fields come
+  /// from Bluetooth all the same, beside what WiFi lacks.
+  List<int> _fieldsFor(int level) => _gridFields.isEmpty
+      ? (level == _lean ? _wifiLacks : _allFields)
+      : ({..._wifiLacks, ..._gridAlways, ..._gridFields}.toList()..sort());
   @visibleForTesting
   List<int> get fullFields => _fieldsFor(_full);
+  @visibleForTesting
+  List<int> get leanFields => _fieldsFor(_lean);
 
   Timer? _gridTimer;
 
@@ -635,7 +637,7 @@ class Commander extends ChangeNotifier {
   set gridFields(List<int> f) {
     if (listEquals(f, _gridFields)) return;
     _gridFields = List.unmodifiable(f);
-    if (ready && _sec != null && _level == _full) _gridSubscribeIn(const Duration(seconds: 1));
+    if (ready && hasSession && _level != _none) _gridSubscribeIn(const Duration(seconds: 1));
   }
 
   List<int> get gridFields => _gridFields;
@@ -647,15 +649,34 @@ class Commander extends ChangeNotifier {
 
   /// The grid's fields on the same session and level: never a look at the
   /// level (that is [_refit]'s), nor its time; after a press or a dial.
+  /// A session to send on (the tests' stand-in has none of its own).
+  @visibleForTesting
+  bool get hasSession => _sec != null;
+
+  /// The grid's subscription on the wire (the tests count them instead).
+  @visibleForTesting
+  Future<void> sendGridSubscription(int level, List<int> fields) => _subscribeFields(_sec!, _cmd!, level, fields);
+
+  @visibleForTesting
+  DateTime get subscribedAtNow => _subscribedAt;
+
+  /// What the session is subscribed to, as the real path keeps it (the
+  /// tests' stand-in for the wire).
+  @visibleForTesting
+  void markSubscribed(List<int> fields) => _subscribedFields = fields;
+
   Future<void> _gridSubscribe() async {
-    // (WiFi live: the lean redial is coming, no big set over the stream's start)
-    if (!ready || _sec == null || _borrowed || dash || _level != _full || _wifiLive) return;
+    // At the level the session has (lean with WiFi live, full without). A
+    // full one with WiFi live: its lean redial is coming, with the grid's.
+    if (!ready || !hasSession || _borrowed || dash || _level == _none) return;
+    // (a WiFi blip under the refit's 3 s: looked at again, the page's fields then)
+    if (_level == _full && _wifiLive) return _gridSubscribeIn(const Duration(seconds: 1));
     if (busy || _dialing) return _gridSubscribeIn(const Duration(seconds: 1));
-    final fields = _fieldsFor(_full);
+    final level = _level, fields = _fieldsFor(level);
     if (listEquals(fields, _subscribedFields)) return;
     busy = true;
     try {
-      await _subscribeFields(_sec!, _cmd!, _full, fields);
+      await sendGridSubscription(level, fields);
     } catch (e) {
       _lost('$e');
     } finally {

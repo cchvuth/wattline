@@ -20,7 +20,9 @@ void main() {
       final l = gridParse(screens);
       expect(l, hasLength(17));
       expect(gridText(l), screens.replaceFirst('proj:2x1;', ''));
-      expect(gridText(gridDefault()), screens.replaceFirst('proj:2x1;', ''));
+      expect(gridText(gridDefault(8)), kGridNarrow); // the phone's 8 columns
+      expect(gridText(gridDefault(10)), kGridMid.replaceFirst('proj:2x1;', ''));
+      expect(gridText(gridDefault(14)), kGridWide.replaceFirst('proj:2x1;', ''));
     });
 
     test('every type and size, and args, round trip', () {
@@ -40,6 +42,31 @@ void main() {
       expect(gridText(gridParse(text)), text);
     });
 
+    test('each widget its own page: "|" between pages, read and written', () {
+      const text = 'stat:2x2:soc;stat:2x2:power;|;stat:2x1:range';
+      final l = gridParse(text);
+      expect([for (final g in l) g.page], [0, 0, 1]);
+      expect(gridText(l), text);
+      final (p, pages) = gridPack(l, 8);
+      expect(pages, 2);
+      expect(p[2].page, 1); // the range on page 2, room on page 1 or not
+      // A removal leaves the others where they are: nothing floods across.
+      expect(gridText(l.sublist(1)), 'stat:2x2:power;|;stat:2x1:range');
+      // Written by page, each page's own order kept; empty pages closed up.
+      final m = gridParse('|;|;stat:1x1:soc;|;stat:1x1:range');
+      expect([for (final g in m) g.page], [2, 3]);
+      final (q, _) = gridPack(m, 8);
+      expect([for (final x in q) x.page], [0, 1]);
+      expect([for (final g in m) g.page], [0, 1]); // (where they landed, from now on)
+      final n = [GridItem(GwType.clock, 0, null, 1), GridItem(GwType.links, 0, null, 0), GridItem(GwType.clock, 1, null, 1)];
+      expect(gridText(n), 'links:1x1;|;clock:1x1;clock:2x1');
+      // One that no longer fits goes on to the next page, and stays there.
+      final o = gridParse(List.filled(5, 'speed:4x2').join(';'));
+      final (r, _) = gridPack(o, 8);
+      expect([for (final x in r) x.page], [0, 0, 0, 0, 1]);
+      expect(gridText(o), '${List.filled(4, 'speed:4x2').join(';')};|;speed:4x2');
+    });
+
     test('a corrupt layout reads what it can, never throws', () {
       expect(() => gridParse('stat:99999999999999999999x1:soc;trip:2x2:99999999999999999999;;;:::'), returnsNormally);
     });
@@ -54,7 +81,7 @@ void main() {
       final many = List.generate(kGridMax, (_) => GridItem(GwType.act, 0, [actFind('Seat Adjustment', 'Store Right Seat Profile'), -1, -1]));
       expect(gridText(many).length < kGridTextMax || gridText(many).isEmpty, isTrue);
       expect(gridText(many), isEmpty); // 48 x 47 characters
-      expect(gridLoad(''), hasLength(gridDefault().length));
+      expect(gridLoad('', 8), hasLength(gridDefault(8).length));
     });
   });
 
@@ -72,15 +99,25 @@ void main() {
       expect(GridGeom(1920 - 16, 720).cols, 10);
     });
 
-    test('the default set: first fit, row by row, page after page', () {
-      final (p, pages) = gridPack(gridDefault(), 8);
+    test("the phone's default set fills both its pages, no hole", () {
+      final (p, pages) = gridPack(gridDefault(8), 8);
       expect(pages, 2);
+      expect(p.every((x) => x.page >= 0 && x.row + x.h <= 4 && x.col + x.w <= 8), isTrue);
+      for (var pg = 0; pg < 2; pg++) {
+        expect(p.where((x) => x.page == pg).fold(0, (a, x) => a + x.w * x.h), 32);
+      }
       expect([for (final x in p.take(3)) (x.page, x.col, x.row)], [(0, 0, 0), (0, 2, 0), (0, 4, 0)]);
+    });
+
+    test('first fit, row by row, page after page', () {
+      final l = gridParse('speed:2x2;power:2x2;battery:2x2;nav:4x1;media:4x1;combo:2x1:outside,cabin,lv_v;clock:1x1;'
+          'links:1x1;tyres:2x2;stat:2x1:range;stat:2x1:pack_left');
+      final (p, pages) = gridPack(l, 8);
+      expect(pages, 2);
       expect((p[3].page, p[3].col, p[3].row), (0, 0, 2)); // the nav: no room for 4 beside the gauges
       expect((p[5].page, p[5].col, p[5].row), (0, 6, 0)); // the 3 in 1 back up beside the battery
       expect((p[8].page, p[8].col, p[8].row), (1, 0, 0)); // the tyres: no 2 rows left, page 2
       expect((p[9].page, p[9].col, p[9].row), (1, 2, 0)); // and the rest after it, never back
-      expect(p.every((x) => x.page >= 0 && x.row + x.h <= 4 && x.col + x.w <= 8), isTrue);
     });
 
     test('wider than the grid is cut to it; 8 pages at most', () {
@@ -112,6 +149,57 @@ void main() {
     expect(c.fullFields, isNot(contains(159)));
     c.gridFields = const [];
     expect(c.fullFields, contains(159));
+  });
+
+  // The grid's re-subscribe path, with a stand-in for the wire: a second
+  // after the fields change, at the level the session has, after a press;
+  // the session's time untouched; nothing while WiFi is live.
+  testWidgets('the grid re-subscribes on its own path', (t) async {
+    final c = _Wire()..show(BtLink.full, 'ready');
+    final at = c.subscribedAtNow;
+    c.gridFields = [66, 132];
+    await t.pump(const Duration(milliseconds: 500));
+    expect(c.sent, isEmpty); // (a second's wait: a page turned twice is one)
+    c.gridFields = [66, 133];
+    await t.pump(const Duration(milliseconds: 900));
+    expect(c.sent, isEmpty);
+    await t.pump(const Duration(milliseconds: 200));
+    expect(c.sent, hasLength(1));
+    expect(c.sent.single, containsAll([133, 63, 106, 61]));
+    expect(c.sent.single, isNot(contains(132)));
+    c.gridFields = [66, 133]; // the same: nothing
+    await t.pump(const Duration(seconds: 2));
+    expect(c.sent, hasLength(1));
+    // A press in flight: it waits, then goes.
+    c.busy = true;
+    c.gridFields = [66, 134];
+    await t.pump(const Duration(milliseconds: 1100));
+    expect(c.sent, hasLength(1));
+    c.busy = false;
+    await t.pump(const Duration(milliseconds: 1100));
+    expect(c.sent, hasLength(2));
+    expect(c.subscribedAtNow, at); // (the level's clock is the refit's)
+    expect(c.link, BtLink.full); // the level as it was: no redial
+    // WiFi live on a full session: nothing (its lean redial, the refit's 3 s
+    // on, brings the grid's).
+    c.wifiLive = true;
+    c.gridFields = [66, 135];
+    await t.pump(const Duration(milliseconds: 1500));
+    expect(c.sent, hasLength(2));
+    c.dispose(); // (before the refit's redial: no Bluetooth in a test)
+    // WiFi live, a lean session: the grid's fields from Bluetooth all the
+    // same, with what WiFi lacks; the grid gone, the lean list again.
+    final l = _Wire()..show(BtLink.lean, 'ready');
+    l.wifiLive = true;
+    l.gridFields = [66, 132];
+    await t.pump(const Duration(milliseconds: 1100));
+    expect(l.sent.single, containsAll([6, 7, 8, 9, 101, 130, 131, 66, 132]));
+    expect(l.leanFields, l.sent.single);
+    l.gridFields = const [];
+    await t.pump(const Duration(milliseconds: 1100));
+    expect(l.sent.last, [6, 7, 8, 9, 101, 130, 131]);
+    expect(l.link, BtLink.lean);
+    l.dispose();
   });
 
   group('stats', () {
@@ -151,6 +239,31 @@ void main() {
       o.fromBt({61: 0, 113: 2});
       expect(btStatsEval(o)[bsSpeed], 0);
       expect(btStatsEval(o)[bsDoorFl], 0);
+    });
+
+    test('Bluetooth alone: no WiFi value in a grid figure', () {
+      final o = Panda()
+        ..status = 'live' // the WiFi stream's values in the dash's car state
+        ..speed = 50
+        ..packKw = 30
+        ..doorFL = true
+        ..socPct = 70;
+      o.fromBt({112: 175, 61: 0}); // (kept while WiFi is live, not applied to the dash's)
+      final gs = btStatsEval(o);
+      expect(gs[bsSpeed], 0); // Bluetooth's 0, not WiFi's 50
+      expect(gs[bsPower].isNaN, isTrue); // no 28/29 pushed: none, not the stream's
+      expect(gs[bsDoorFl].isNaN, isTrue);
+      expect(gs[bsSoc].isNaN, isTrue); // (Bluetooth's 111 not pushed)
+      expect(gs[bsRange], closeTo(175 * 1.609344, 1e-6));
+      expect(o.speed, 50); // the dash's own as it was
+    });
+
+    test("Bluetooth gone: the grid's figures with it, none of the last session's", () {
+      final o = Panda()..fromBt({112: 175, 111: 60, 132: 116});
+      expect(btStatsEval(o)[bsRange], isNot(isNaN));
+      o.fromBt(null);
+      final gs = btStatsEval(o);
+      expect(gs[bsRange].isNaN && gs[bsSoc].isNaN && gs[bsTyreFl].isNaN, isTrue);
     });
 
     test('every key unique, every stat its fields', () {
@@ -239,4 +352,16 @@ void main() {
       expect(Trips()..load('garbage'), isA<Trips>().having((x) => x.day, 'day', -1));
     });
   });
+}
+
+/// A Commander whose subscriptions go nowhere, counted.
+class _Wire extends Commander {
+  final sent = <List<int>>[];
+  @override
+  bool get hasSession => true;
+  @override
+  Future<void> sendGridSubscription(int level, List<int> fields) async {
+    sent.add(fields);
+    markSubscribed(fields); // (as the real path: its own repeat check sees it)
+  }
 }

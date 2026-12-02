@@ -11,6 +11,7 @@ import 'package:tesla_dash/commander.dart';
 import 'package:tesla_dash/diag.dart';
 import 'package:tesla_dash/gauge.dart';
 import 'package:tesla_dash/glyphs.dart';
+import 'package:tesla_dash/grid_view.dart';
 import 'package:tesla_dash/main.dart';
 import 'package:tesla_dash/panda.dart';
 
@@ -345,19 +346,31 @@ void main() {
     expect(wifi.lookMs, look); // what the Android look waits, at its next run
     await slide('Bluetooth buttons after WiFi is live', 400); // all the way up
     expect(find.text('Bluetooth buttons after WiFi is live: 10.0 s'), findsOneWidget);
-    // Basic layout: off unless switched on, and kept; back off, for the
-    // full layout's switch below (basic shows those figures whatever it says).
-    await _page(t, 'Car'); // the layout's switches
-    final basic = toggle('Basic layout (bigger text, swipe the side cards)');
-    expect(t.widget<Switch>(basic).value, isFalse);
-    await t.ensureVisible(basic);
-    await t.tap(basic);
-    await _frames(t);
+    // The layout: full unless picked, kept; basic, the grid, back to full
+    // for the full layout's switch below (basic shows those figures whatever
+    // it says).
+    await _page(t, 'Car'); // the layout's choice and switches
+    final layout = find.descendant(
+        of: find.ancestor(of: find.text('Layout'), matching: find.byType(Row)).first,
+        matching: find.byType(DropdownButton<int>));
+    Future<void> pick(String word) async {
+      await t.ensureVisible(layout);
+      await t.tap(layout);
+      await _frames(t);
+      await t.tap(find.text(word).last);
+      await _frames(t);
+    }
+    expect(t.widget<DropdownButton<int>>(layout).value, 0);
+    await pick('Basic');
     expect(prefs.getBool('basic'), isTrue);
+    expect(prefs.getInt('gridMode'), 0);
     expect(find.byType(PageView), findsNWidgets(3)); // the two card stacks and the ring
-    await t.tap(basic);
-    await _frames(t);
+    await pick('Grid');
+    expect(prefs.getInt('gridMode'), 2);
     expect(prefs.getBool('basic'), isFalse);
+    expect(find.byType(BtGrid), findsOneWidget);
+    await pick('Full');
+    expect(prefs.getInt('gridMode'), 0);
     expect(find.byType(PageView), findsNothing);
     // The power ring's glide: off unless switched on, and kept.
     expect(find.text('Smooth power ring (more battery)'), findsOneWidget);

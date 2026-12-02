@@ -77,7 +77,7 @@ function a Model 3 or Y has, in the S3XY app's groups and names
 place of one of its twelve buttons (Add to home screen); Restore default
 buttons brings the dash's own back.
 
-**Basic layout** (picked at the first launch, a switch in the settings, or a
+**Basic layout** (picked at the first launch, the Layout setting, or a
 tap on the gear under the speed, which swaps back too):
 the same ring, with bigger text in a full-height stack of cards on each side,
 swiped up or down. The cards are energy (battery, power use, pack health),
@@ -87,6 +87,14 @@ dial, regen green, the battery and range at its foot). Either side can show
 any card, and each side remembers its own. The ring swipes up or down too, to
 a speedometer: one arc to 250 km/h (160 mph) with a needle that trails a blue
 glow as the speed changes.
+
+**Grid layout** (the Layout setting): your own widgets on four rows, page after
+page, as the S3XY Dash and the F133 screen show them: figures, gauges, the
+route, media, trips, tyres, warnings and the car's buttons, each in a few
+sizes. A long press while parked edits them: drag to reorder, tap one for its
+sizes and what it shows, add from the catalogue, undo the last change. Every
+figure in it comes from the Commander's Bluetooth link, which sends only what
+the shown widgets need.
 
 | Energy and buttons | Drive and route | The car and energy |
 |---|---|---|

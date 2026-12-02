@@ -38,16 +38,17 @@ const kGridMax = 48, kGridPages = 8, kGridRows = 4;
 /// The screens' settings line for the layout: a longer text is not kept.
 const kGridTextMax = 1600;
 
-/// One widget: its type, its size (an index into [GwType.sizes]) and what it
+/// One widget: its type, its size (an index into [GwType.sizes]), what it
 /// shows (a stat, a car action ([kCarActions]), three stats, a trip period;
-/// -1 none).
+/// -1 none) and its page (its own: a removal elsewhere moves nothing across
+/// pages).
 class GridItem {
-  GridItem(this.type, [this.size = 0, List<int>? arg]) : arg = arg ?? [-1, -1, -1];
+  GridItem(this.type, [this.size = 0, List<int>? arg, this.page = 0]) : arg = arg ?? [-1, -1, -1];
   final GwType type;
-  int size;
+  int size, page;
   final List<int> arg;
   (int, int) get wh => type.sizes[size];
-  GridItem copy() => GridItem(type, size, List.of(arg));
+  GridItem copy() => GridItem(type, size, List.of(arg), page);
 }
 
 int _actByKey(String key) {
@@ -67,6 +68,13 @@ String actGroup(String group) => switch (group) {
       'Open' => 'Body',
       'Lock / Unlock' => 'Locks',
       'Others' => 'More',
+      'Climate Control' => 'Climate',
+      'Traction Control' => 'Traction',
+      'Ride And Handling' => 'Handling',
+      'Seat Adjustment' => 'Seat position',
+      'Regen Braking' => 'Regen',
+      'Stopping Mode' => 'Stopping',
+      'Gear Shift' => 'Gear',
       _ => group,
     };
 
@@ -80,17 +88,24 @@ int _atoi(String s) {
 List<String> _tok(String s, String by) => s.split(by).where((t) => t.isNotEmpty).toList();
 
 /// The layout's text: "type:WxH:arg,arg,arg" widgets, ';' between; a stat by
-/// its key, an action by its "Group|Name", a size as WxH. What does not read
-/// is left out; an unknown size is the type's first.
+/// its key, an action by its "Group|Name", a size as WxH; a "|" between
+/// widgets the next page (a layout without: all on the first, packed over as
+/// they fit). What does not read is left out; an unknown size is the type's
+/// first.
 List<GridItem> gridParse(String text) {
   final out = <GridItem>[];
+  var pg = 0;
   for (final w in _tok(text, ';')) {
     if (out.length >= kGridMax) break;
+    if (w == '|') {
+      if (pg + 1 < kGridPages) pg++;
+      continue;
+    }
     final f = _tok(w, ':').take(3).toList();
     if (f.length < 2) continue;
     final t = GwType.values.where((t) => t.key == f[0]).firstOrNull;
     if (t == null) continue;
-    final g = GridItem(t);
+    final g = GridItem(t, 0, null, pg);
     final m = RegExp(r'^\s*([+-]?\d+)x([+-]?\d+)').firstMatch(f[1]);
     if (m != null) {
       final sw = int.tryParse(m[1]!) ?? 0, sh = int.tryParse(m[2]!) ?? 0;
@@ -114,14 +129,20 @@ List<GridItem> gridParse(String text) {
   return out;
 }
 
-/// The list as text; '' when it would not fit the settings' line (the
-/// default set rather than a cut one).
-String gridText(List<GridItem> items) {
+/// The list as text, by page (each page's own order kept), a "|" as the page
+/// steps; '' when it would not fit the settings' line (the default set rather
+/// than a cut one).
+String gridText(List<GridItem> list) {
+  final items = [for (var i = 0; i < list.length; i++) (i, list[i])]
+    ..sort((a, b) => a.$2.page != b.$2.page ? a.$2.page - b.$2.page : a.$1 - b.$1);
   final b = StringBuffer();
   for (var i = 0; i < items.length; i++) {
-    final g = items[i];
+    final g = items[i].$2;
     final (w, h) = g.wh;
-    b.write('${i > 0 ? ';' : ''}${g.type.key}:${w}x$h');
+    for (var pg = i > 0 ? items[i - 1].$2.page : 0; pg < g.page; pg++) {
+      b.write('${i > 0 || pg > 0 ? ';' : ''}|');
+    }
+    b.write('${i > 0 || g.page > 0 ? ';' : ''}${g.type.key}:${w}x$h');
     for (var a = 0; a < 3 && g.arg[a] >= 0; a++) {
       final s = g.type.statArgs
           ? kBtStats[g.arg[a]].key
@@ -135,22 +156,45 @@ String gridText(List<GridItem> items) {
   return s.length >= kGridTextMax ? '' : s;
 }
 
-/// The set a fresh grid starts with: the gauges, the route and the media over
-/// the figures and the buttons (the screens' less their projection button).
-List<GridItem> gridDefault() {
-  final out = gridParse('speed:2x2;power:2x2;battery:2x2;nav:4x1;media:4x1;combo:2x1:outside,cabin,lv_v;clock:1x1;'
-      'links:1x1;tyres:2x2;stat:2x1:range;stat:2x1:pack_left;stat:1x1:imbalance;stat:1x1:degradation');
-  for (final (g, n) in const [('Open', 'Trunk'), ('Open', 'Frunk'), ('Open', 'Glovebox'), ('Lock / Unlock', 'Lock')]) {
-    final k = actFind(g, n);
-    if (k >= 0 && out.length < kGridMax) out.add(GridItem(GwType.act, 0, [k, -1, -1]));
-  }
-  return out;
-}
+/// The sets a fresh grid starts with, by width, every cell of each page
+/// filled: the screens' (theirs with a projection button, which the phone
+/// leaves out). The phone's 8 columns take [kGridNarrow].
+const kGridWide = // 14 columns
+    'speed:2x2;power:2x2;battery:2x2;nav:4x1;media:4x1;combo:2x1:outside,cabin,lv_v;trip:2x1:0;clock:1x1;links:1x1;'
+    'proj:2x1;tyres:2x2;stat:2x1:range;stat:2x1:pack_left;warn:2x1;act:1x1:Lock / Unlock|Lock;act:1x1:Open|Trunk;'
+    'act:1x1:Open|Frunk;act:1x1:Open|Glovebox;act:1x1:Climate Control|Recirculation Toggle;'
+    'act:1x1:Climate Control|Defog/Defrost;stat:2x1:cell_tmin;stat:2x1:degradation;act:1x1:Heated Seats|Toggle FL;'
+    'act:1x1:Heated Seats|Toggle FR;act:1x1:Climate Control|Steering Wheel Heater;act:1x1:Climate Control|AC Toggle;'
+    'act:1x1:Mirrors|Fold mirrors;act:1x1:Charging|Charge Port;stat:2x1:regen_level;|;'
+    'battery:4x2;power:4x2;speed:4x2;act:2x2:Autopilot|Follow Distance;trip:4x2:1;nav:4x2;media:4x2;'
+    'act:2x2:Seat Massage|Left Seat Massage';
+const kGridMid = // 10 columns
+    'speed:2x2;power:2x2;battery:2x2;nav:4x1;media:4x1;tyres:2x2;trip:2x2:0;combo:2x2:outside,cabin,lv_v;clock:1x1;'
+    'links:1x1;proj:2x1;warn:2x1;act:1x1:Lock / Unlock|Lock;act:1x1:Open|Trunk;|;'
+    'battery:4x2;power:4x2;stat:2x1:range;stat:2x1:pack_left;act:2x2:Autopilot|Follow Distance;act:1x1:Open|Frunk;'
+    'act:1x1:Open|Glovebox;act:1x1:Heated Seats|Toggle FL;act:1x1:Heated Seats|Toggle FR;'
+    'act:1x1:Climate Control|Steering Wheel Heater;act:1x1:Climate Control|Defog/Defrost;'
+    'act:1x1:Climate Control|Recirculation Toggle;act:1x1:Climate Control|AC Toggle;act:1x1:Mirrors|Fold mirrors;'
+    'act:1x1:Charging|Charge Port;act:1x1:Accessibility|Hazard Lights;act:1x1:Seat Cooling|Toggle FL;'
+    'act:1x1:Seat Cooling|Toggle FR;act:1x1:Climate Control|Fan speed +;act:1x1:Climate Control|Fan speed -;'
+    'act:1x1:Climate Control|Vent Windows';
+const kGridNarrow = // 8 columns (the phone's)
+    'speed:2x2;power:2x2;battery:2x2;clock:1x1;links:1x1;combo:2x1:outside,cabin,lv_v;nav:4x1;media:4x1;trip:2x1:0;'
+    'warn:2x1;act:1x1:Lock / Unlock|Lock;act:1x1:Open|Trunk;act:1x1:Open|Frunk;act:1x1:Open|Glovebox;|;'
+    'tyres:2x2;battery:4x2;stat:2x1:range;stat:2x1:pack_left;act:2x2:Autopilot|Follow Distance;'
+    'act:1x1:Heated Seats|Toggle FL;act:1x1:Heated Seats|Toggle FR;act:1x1:Climate Control|Steering Wheel Heater;'
+    'act:1x1:Climate Control|Defog/Defrost;act:1x1:Climate Control|Recirculation Toggle;'
+    'act:1x1:Climate Control|AC Toggle;act:1x1:Mirrors|Fold mirrors;act:1x1:Charging|Charge Port;'
+    'act:1x1:Accessibility|Hazard Lights;act:1x1:Seat Cooling|Toggle FL;act:1x1:Seat Cooling|Toggle FR;'
+    'act:1x1:Climate Control|Vent Windows';
+
+/// The default set for a grid [cols] wide.
+List<GridItem> gridDefault(int cols) => gridParse(cols >= 14 ? kGridWide : cols >= 10 ? kGridMid : kGridNarrow);
 
 /// The saved text's widgets, or the default set (none saved, none read).
-List<GridItem> gridLoad(String text) {
+List<GridItem> gridLoad(String text, int cols) {
   final l = text.isEmpty ? <GridItem>[] : gridParse(text);
-  return l.isEmpty ? gridDefault() : l;
+  return l.isEmpty ? gridDefault(cols) : l;
 }
 
 /// The grid's geometry in a [width] x [height] area: exactly 4 rows, as many
@@ -182,17 +226,33 @@ class GridGeom {
 /// in cells (a widget wider than the grid cut to it).
 typedef GridPlace = ({int page, int col, int row, int w, int h});
 
-/// Packs the list: each widget in the first free place of the current page,
-/// row by row; one that fits no more starts the next page (8 at most).
+/// Packs the list: each widget on its own page (the empty ones closed up),
+/// in the first free place there, row by row; one that no longer fits goes on
+/// to the next page (8 at most), and is on that one from then on: each
+/// item's page becomes where it landed (written at the next change). The
+/// ones of a page in their order: none placed before one that went ahead of
+/// it. A widget wider than the grid is cut to it.
 (List<GridPlace>, int) gridPack(List<GridItem> items, int cols) {
   final used = List.generate(kGridPages, (_) => List.generate(kGridRows, (_) => List.filled(cols, false)));
-  var page = 0, pages = 1;
-  final out = <GridPlace>[];
+  int own(GridItem g) => g.page.clamp(0, kGridPages - 1);
+  final has = List.filled(kGridPages, false), comp = List.filled(kGridPages, 0);
   for (final g in items) {
+    has[own(g)] = true;
+  }
+  for (var p = 0, n = 0; p < kGridPages; p++) {
+    comp[p] = n;
+    if (has[p]) n++;
+  }
+  var pages = 1, last = 0;
+  final out = <GridPlace>[];
+  for (var i = 0; i < items.length; i++) {
+    final g = items[i];
     final (zw, h) = g.wh;
     final w = min(zw, cols);
+    var page = comp[own(g)];
+    if (i > 0 && g.page == items[i - 1].page && last > page) page = last; // (after the one before it, of its page)
     int? atR, atC;
-    for (var tries = 0; tries < 2 && atR == null; tries++) {
+    for (; page < kGridPages; page++) {
       for (var r = 0; r + h <= kGridRows && atR == null; r++) {
         for (var c = 0; c + w <= cols && atR == null; c++) {
           var free = true;
@@ -204,23 +264,23 @@ typedef GridPlace = ({int page, int col, int row, int w, int h});
           if (free) (atR, atC) = (r, c);
         }
       }
-      if (atR == null && page + 1 < kGridPages) {
-        page++;
-        pages = page + 1;
-      } else if (atR == null) {
-        break;
-      }
+      if (atR != null) break;
     }
     if (atR == null) {
       out.add((page: -1, col: 0, row: 0, w: w, h: h));
       continue;
     }
     out.add((page: page, col: atC!, row: atR, w: w, h: h));
+    last = page;
+    pages = max(pages, page + 1);
     for (var y = atR; y < atR + h; y++) {
       for (var x = atC; x < atC + w; x++) {
         used[page][y][x] = true;
       }
     }
+  }
+  for (var i = 0; i < items.length; i++) {
+    if (out[i].page >= 0) items[i].page = out[i].page; // (where each is now)
   }
   return (out, pages);
 }

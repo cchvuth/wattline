@@ -131,6 +131,7 @@ class BtGridState extends State<BtGrid> {
     if (on == _edit) return;
     setState(() {
       _edit = on;
+      _undo = null; // (an edit's own changes only)
       _editTouch = DateTime.now();
       _picker = null;
       _dragI = _dropI = null;
@@ -147,7 +148,16 @@ class BtGridState extends State<BtGrid> {
     _setEdit(true);
   }
 
-  void _commit(List<GridItem> l) => widget.onLayout(gridText(l));
+  /// The layout before the edit mode's last change (the toolbar's Undo, once).
+  String? _undo;
+
+  void _commit(List<GridItem> l) => _change(gridText(l));
+
+  void _change(String text) {
+    if (text == widget.layout) return; // (no change: Undo as it was)
+    _undo = widget.layout;
+    widget.onLayout(text);
+  }
 
   /// Kept if the grid still has room (every widget on a page, the text the
   /// settings' line), else as it was and said.
@@ -158,9 +168,10 @@ class BtGridState extends State<BtGrid> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final geom = GridGeom(box.maxWidth, box.maxHeight, editing: _edit);
-        if (widget.layout != _parsedText) {
-          _parsedText = widget.layout;
-          _items = gridLoad(widget.layout);
+        final parse = '${geom.cols}|${widget.layout}'; // (the default set by width)
+        if (parse != _parsedText) {
+          _parsedText = parse;
+          _items = gridLoad(widget.layout, geom.cols);
         }
         final (places, pages) = gridPack(_items, geom.cols);
         if (_page >= pages) _page = pages - 1;
@@ -382,16 +393,21 @@ class BtGridState extends State<BtGrid> {
       if (j != i && _rect(g.geom, places[j]).contains(p)) to = j;
     }
     final wid = g.geom.width;
+    // The page it goes on: the card's it was dropped on, or the one shown;
+    // at an edge the page before or after.
+    var pg = to != null ? _items[to].page : _page;
     if (to == null && p.dx < wid * 0.05) {
       to = first > 0 ? first - 1 : 0; // towards the page before
+      pg = max(0, _page - 1);
     } else if (to == null && p.dx > wid * 0.95) {
       to = last + 1 < _items.length ? last + 1 : _items.length - 1; // towards the page after
+      pg = min(kGridPages - 1, _page + 1);
     } else {
       to ??= last; // after the page's last
     }
-    if (to < 0 || to == i) return;
+    if (to < 0) return;
     final l = _copy(), w = l.removeAt(i);
-    l.insert(to, w);
+    l.insert(to, w..page = pg);
     _commitChecked(l);
   }
 
@@ -416,7 +432,7 @@ class BtGridState extends State<BtGrid> {
       case GwType.trip: // the next period (kept)
         final l = _copy();
         l[i].arg[0] = (l[i].arg[0] + 1) % 4;
-        _commit(l);
+        widget.onLayout(gridText(l)); // (no edit's change: nothing to undo)
       default:
     }
   }
@@ -474,14 +490,14 @@ class BtGridState extends State<BtGrid> {
         _Pick('Move earlier', onTap: () {
           final l = _copy(), t = l[i];
           l[i] = l[i - 1];
-          l[i - 1] = t;
+          l[i - 1] = t..page = l[i].page; // (onto its neighbour's page)
           _commitChecked(l);
         }),
       if (i + 1 < _items.length)
         _Pick('Move later', onTap: () {
           final l = _copy(), t = l[i];
           l[i] = l[i + 1];
-          l[i + 1] = t;
+          l[i + 1] = t..page = l[i].page;
           _commitChecked(l);
         }),
       // (none left would be the default set again)
@@ -507,7 +523,7 @@ class BtGridState extends State<BtGrid> {
       l[change] = g;
     } else {
       if (l.length >= kGridMax) return _full();
-      l.add(g);
+      l.add(g..page = _page); // (on the page shown)
     }
     _commitChecked(l);
   }
@@ -596,16 +612,22 @@ class BtGridState extends State<BtGrid> {
         SimpleDialogOption(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
       ]),
     );
-    if (ok == true) widget.onLayout('');
+    if (ok == true) _change('');
   }
 
   /// The edit mode's buttons, in the strip under the grid, each about 1.6
   /// cells wide.
   Widget _toolbar(_G g) {
     final geom = g.geom, bh = geom.bar;
-    final bw = min(geom.cw * 1.6, (geom.width - 2 * geom.x0) / 5.4), w = 5 * bw + 4 * GridGeom.gap;
+    final bw = min(geom.cw * 1.6, (geom.width - 2 * geom.x0) / 6.4), w = 6 * bw + 5 * GridGeom.gap;
     final buttons = [
       ('Add widget', _add),
+      ('Undo', () {
+        final u = _undo;
+        if (u == null) return;
+        setState(() => _undo = null);
+        widget.onLayout(u);
+      }),
       ('Car controls', () {
         _setEdit(false);
         Navigator.push(context, MaterialPageRoute(builder: (_) => CarPanel(bt: widget.bt, obd: widget.obd)));
@@ -623,12 +645,12 @@ class BtGridState extends State<BtGrid> {
       width: w,
       height: bh,
       child: Row(spacing: GridGeom.gap, children: [
-        for (var k = 0; k < 5; k++)
+        for (var k = 0; k < 6; k++)
           SizedBox(
             width: bw,
             height: bh,
             child: Material(
-              color: k == 4 ? _litOpt : _m3Dialog,
+              color: k == 5 ? _litOpt : _m3Dialog,
               borderRadius: BorderRadius.circular(bh / 2),
               child: InkWell(
                 borderRadius: BorderRadius.circular(bh / 2),
@@ -640,7 +662,9 @@ class BtGridState extends State<BtGrid> {
                     child: Text(buttons[k].$1,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: g.style(g.fs(0.13, _minCap), FontWeight.w500, k == 4 ? kLit : _m3OnSurface))),
+                        // (Undo dim while there is nothing to undo)
+                        style: g.style(g.fs(0.13, _minCap), FontWeight.w500,
+                            k == 5 ? kLit : k == 1 && _undo == null ? _w38 : _m3OnSurface))),
               ),
             ),
           ),
@@ -751,7 +775,7 @@ class BtGridState extends State<BtGrid> {
 
   /// The seats' massage modes as they count now (0 none).
   (int, int) _massage() {
-    final o = widget.obd, b = widget.bt;
+    final o = widget.obd, b = widget.bt; // (the gear and the doors the dash's, as the screens' bridge.c)
     massageEdges(o.gear == 'P', o.doorFL || o.doorFR || o.doorRL || o.doorRR, b.massageLeft, b.massageRight);
     return ((massageNow(0, b.massageLeft) ?? 0) & 0x7F, (massageNow(1, b.massageRight) ?? 0) & 0x7F);
   }
@@ -930,7 +954,7 @@ class BtGridState extends State<BtGrid> {
   /// night. Its press out: the card's accent edge.
   void _act(_G g, List<Widget> out, int i, double w, double h, int zw, int zh) {
     final a = kCarActions[_items[i].arg[0]], r = actRuleOf(a), ch = g.ch, pad = g.pad, full = w - 2 * pad;
-    final live = widget.obd.live, m = _massage();
+    final live = btCar(widget.obd).live, m = _massage(); // (Bluetooth's, as every figure of the grid)
     final opts = zh == 2 && zw >= 2 && a.options.length > 1;
     final on = actAt(a, g.gs, live: live, massage: m); // the choice the car is at
     String word(int j) => a.options[j].$1 ?? '${a.options[j].$2}';
@@ -941,12 +965,14 @@ class BtGridState extends State<BtGrid> {
           pad * 0.8,
           SizedBox(
               width: w - pad,
+              // (shrunk to its width, 10 dp at least, before the dots: HEATED SEATS whole)
               child: Text(actGroup(a.group).toUpperCase(),
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: g.style(g.fs(0.12, _minText), FontWeight.w500, _w54)))));
+                  style: g.shrunk(actGroup(a.group).toUpperCase(),
+                      g.style(g.fs(0.12, _minText), FontWeight.w500, _w54), w - pad, 10)))));
       out.add(_at(
           Alignment.center,
           0,
@@ -993,12 +1019,14 @@ class BtGridState extends State<BtGrid> {
       out.add(_at(align, mid ? 0 : pad, -below, SizedBox(width: d, height: d, child: const _Spinner())));
       return;
     }
-    // None on a 2x2 with choices (the choice in blue says it).
-    if (r == null || opts) return;
+    // On a 2x2 with choices none (the choice in blue says it), unless the car
+    // is at one past the four shown (follow distance 6 or 7): its word over
+    // them; never massage's Off there.
+    if (r == null || (opts && (a.options.length <= 4 || on < 4))) return;
     if (actMulti(r)) {
       final massage = r.how != ActHow.opt;
       final text = on >= 0 ? word(on) : massage && live ? 'Off' : '';
-      out.add(_at(align, mid ? 0 : pad, y + pad * 0.3,
+      out.add(_at(align, mid ? 0 : pad, (opts ? -(pad * 1.6 + ch * 0.45) : y) + pad * 0.3,
           Text(text, maxLines: 1, style: g.style(g.fs(0.16, _minCap), FontWeight.w500, on >= 0 ? kAccent : _w54))));
     } else {
       final lit = actLit(a, -1, g.gs, live: live, massage: m);
@@ -1039,19 +1067,21 @@ class BtGridState extends State<BtGrid> {
   }
 
   void _nav(_G g, List<Widget> out, double w, double h, int zw, int zh) {
-    final o = widget.obd, bt = widget.bt, pad = g.pad, ch = g.ch, bus = o.wifiLive;
-    final mins = bus && (o.navMinutes ?? 0) > 0 ? o.navMinutes! : bt.navMinutes ?? 0;
-    final trip = mins > 0 && mins < 10000;
-    final m = trip ? mins.round() : -1;
-    final pct = trip ? (bus ? o.arrivePct : null) ?? bt.navArrivePct : null;
-    final dest = bt.navDest ?? '';
+    // Bluetooth's alone: the destination (field 6), time to go, distance and
+    // charge at arrival the Commander pushes.
+    final o = widget.obd, pad = g.pad, ch = g.ch;
+    final mv = g.gs[btStatFind('nav_min')];
+    final trip = !mv.isNaN && mv > 0 && mv < 10000;
+    final mins = trip ? mv : 0.0, m = trip ? mins.round() : -1;
+    final pv = g.gs[btStatFind('nav_pct')], pct = trip && !pv.isNaN ? pv : null;
+    final dest = btText(o, 6);
     final route = dest.isNotEmpty || m >= 0;
     final clock = trip
         ? TimeOfDay.fromDateTime(DateTime.now().add(Duration(seconds: (mins * 60).round())))
             .format(context)
         : '';
     final distV = g.gs[btStatFind('nav_dist')];
-    final dist = distV.isNaN ? '' : '${distV.round()} ${o.kph ? 'km' : 'mi'}';
+    final dist = !trip || distV.isNaN ? '' : '${distV.round()} ${o.kph ? 'km' : 'mi'}';
     final pc = pct == null ? '' : '${pct.round()} %${zh == 2 ? ' at arrival' : ''}';
     final place = dest.isNotEmpty ? dest : route ? 'Route' : 'No route';
     final full = w - 2 * pad;
@@ -1129,7 +1159,17 @@ class BtGridState extends State<BtGrid> {
           _Bar(width: w - 2 * pad, height: ch * 0.05, lo: 0, hi: 100, value: prog, color: kAccent)));
       for (var j = 0; j < 3; j++) {
         if (actFind('Media', _mediaCtl[j].$1) >= 0) {
-          out.add(_opt(g, i, j, pad + j * (bw + pad), h - pad - bh, bw, bh, _mediaCtl[j].$2, false));
+          // (icons, as the car's own controls: previous, play / pause, next)
+          final sz = bh * 0.4;
+          final icon = switch (j) {
+            0 => Icon(Icons.skip_previous, size: sz, color: Colors.white),
+            1 => Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.play_arrow, size: sz, color: Colors.white),
+                Icon(Icons.pause, size: sz, color: Colors.white),
+              ]),
+            _ => Icon(Icons.skip_next, size: sz, color: Colors.white),
+          };
+          out.add(_opt(g, i, j, pad + j * (bw + pad), h - pad - bh, bw, bh, _mediaCtl[j].$2, false, icon: icon));
         }
       }
     } else if (zw >= 4) { // the title left; the artist, the progress and the source right
@@ -1159,7 +1199,7 @@ class BtGridState extends State<BtGrid> {
     switch (t) {
       case GwType.speed:
         var v = g.gs[bsSpeed];
-        if (v.isNaN && o.live) v = o.speed;
+        // (Bluetooth's alone, as every figure of the grid)
         final lim = g.gs[bsSpeedLimit];
         final over = !v.isNaN && !lim.isNaN && lim > 0 && v > lim + 3; // over the limit: amber
         fig = g.run(v.isNaN ? '—' : '${v.round()}', '', v.isNaN ? _w38 : over ? kWarn : Colors.white,
@@ -1243,7 +1283,8 @@ class BtGridState extends State<BtGrid> {
 
   /// An option button inside a card (a 2x2 button's choices, the media's
   /// controls); [on] lit as the car is.
-  Widget _opt(_G g, int i, int j, double x, double y, double w, double h, String word, bool on) => Positioned(
+  Widget _opt(_G g, int i, int j, double x, double y, double w, double h, String word, bool on, {Widget? icon}) =>
+      Positioned(
         left: x,
         top: y,
         width: w,
@@ -1256,10 +1297,12 @@ class BtGridState extends State<BtGrid> {
             highlightColor: const Color(0x40FFFFFF),
             onTap: () => _option(i, j),
             child: Center(
-                child: Text(word,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: g.style(g.fs(h > g.ch * 0.3 ? 0.15 : 0.13), FontWeight.w500, on ? kAccent : Colors.white))),
+                child: icon != null
+                    ? Semantics(label: word, child: icon)
+                    : Text(word,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: g.style(g.fs(h > g.ch * 0.3 ? 0.15 : 0.13), FontWeight.w500, on ? kAccent : Colors.white))),
           ),
         ),
       );
@@ -1331,7 +1374,8 @@ class _G {
   double fs(double of, [double floor = _minText]) => 2 * (max(ch * of, floor) / 2).roundToDouble();
 
   TextStyle style(double size, FontWeight weight, Color color, {double? spacing}) => TextStyle(
-      fontFamily: kFont, fontSize: size, fontWeight: weight, color: color, letterSpacing: spacing, height: 1.15);
+      // (letter spacing 0 unless asked: not the theme's, which the fitting would not see)
+      fontFamily: kFont, fontSize: size, fontWeight: weight, color: color, letterSpacing: spacing ?? 0, height: 1.15);
 
   /// Every caption and header one style: capitals, Medium, 54 % white, a
   /// little letter spacing.
@@ -1376,6 +1420,15 @@ class _G {
       if (w + ch * 0.1 * f <= room) break;
     }
     return f;
+  }
+
+  /// [s] smaller as [text] needs to fit [room] across, [floor] at least.
+  TextStyle shrunk(String text, TextStyle s, double room, double floor) {
+    final tp = TextPainter(text: TextSpan(text: text, style: s), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)
+      ..layout();
+    final w = tp.width;
+    tp.dispose();
+    return w <= room * 0.98 || w == 0 ? s : s.copyWith(fontSize: max(floor, s.fontSize! * room * 0.98 / w));
   }
 
   Widget parts(List<_Part> p) => Text.rich(_spans(p), maxLines: 1, softWrap: false);
