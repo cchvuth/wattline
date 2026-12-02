@@ -12,6 +12,16 @@ typedef Change = ({String version, String title, List<String> notes, List<String
 
 const kChangelog = <Change>[
   (
+    version: '1.7.5',
+    title: 'Editing the grid',
+    notes: [
+      'Widgets keep their places: making one smaller leaves its room empty, making one bigger moves only what is in its way',
+      'Drag a widget to the screen\'s edge to carry it to another page',
+      'Resize by the corners: drag a widget\'s top-left or bottom-right corner in edit mode',
+    ],
+    shots: ['grid-edit.jpg'],
+  ),
+  (
     version: '1.7.4',
     title: 'Big and tall widgets',
     notes: [
