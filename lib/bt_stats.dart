@@ -40,6 +40,13 @@ class BtStat {
   /// A figure on a scale (a bar, a gauge), not a word or a state.
   bool get numeric => lo < hi && unit != BtUnit.onOff && unit != BtUnit.open;
 
+  /// On / off or open / shut.
+  bool get binary => unit == BtUnit.onOff || unit == BtUnit.open;
+
+  /// A gauge's or a bar's range: the stat's; on / off and open / shut 0..1
+  /// (full when on or open); none for a word.
+  (double, double)? get range => binary ? (0, 1) : numeric ? (lo, hi) : null;
+
   /// Power or current: a flow from 0, regen green.
   bool get flow => unit == BtUnit.kw || unit == BtUnit.a;
 }

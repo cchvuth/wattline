@@ -11,15 +11,15 @@ import 'car_actions.dart';
 /// from a screen with one reads without it. The view is lib/grid_view.dart.
 
 enum GwType {
-  stat('stat', 'Figure', [(1, 1), (2, 1), (2, 2), (4, 2), (4, 4)]),
+  stat('stat', 'Figure', [(1, 1), (1, 2), (2, 1), (2, 2), (4, 2), (4, 4)]),
   act('act', 'Button', [(1, 1), (2, 1), (2, 2)]),
   combo('combo', '3 in 1', [(2, 1), (2, 2)]),
   trip('trip', 'Trip', [(2, 1), (2, 2), (4, 2)]),
   nav('nav', 'Navigation', [(2, 1), (4, 1), (4, 2)]),
   media('media', 'Media', [(2, 1), (4, 1), (4, 2)]),
-  speed('speed', 'Speedometer', [(2, 2), (4, 2), (4, 4)]),
-  power('power', 'Power', [(2, 2), (4, 2), (4, 4)]),
-  battery('battery', 'Battery', [(1, 1), (2, 2), (4, 2), (4, 4)]),
+  speed('speed', 'Speedometer', [(2, 2), (4, 2), (4, 4), (1, 2)]),
+  power('power', 'Power', [(2, 2), (4, 2), (4, 4), (1, 2)]),
+  battery('battery', 'Battery', [(1, 1), (2, 2), (4, 2), (4, 4), (1, 2)]),
   tyres('tyres', 'Tyres', [(1, 1), (2, 2)]),
   warn('warn', 'Warnings', [(2, 1), (4, 2)]),
   clock('clock', 'Clock', [(1, 1), (2, 1)]),

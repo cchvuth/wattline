@@ -166,6 +166,18 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  // On / off and open / shut fill the bars and rings too (full when on, green,
+  // or open, amber); a word at 1x2 big in the middle, no bar.
+  testWidgets('grid: on / off, open / shut and words in the bars and rings', (t) async {
+    final o = Panda()..fromBt({..._driving(), 118: 1}); // the trunk open
+    final key = await show(t,
+        {'gridMode': 2, 'grid': 'stat:1x2:ac;stat:1x2:gear;stat:2x2:locked;stat:4x4:trunk;stat:2x1:hvac;stat:1x2:trunk'}, o, _bt());
+    expect(find.text('OPEN'), findsNWidgets(2));
+    expect(find.text('D'), findsOneWidget);
+    await shot(t, key, 'sizes-binary');
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('grid: buttons lit as the car is, dim', (t) async {
     final o = Panda()..fromBt({..._driving(), 61: 0, 66: 4, 118: 1, 101: 2});
     final key = await show(t, {'gridMode': 2, 'grid': _lit, 'gridBg': 5}, o, _bt());
