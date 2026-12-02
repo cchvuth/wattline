@@ -802,6 +802,28 @@ class BtGridState extends State<BtGrid> {
             at(Alignment.bottomCenter, 0, -pad,
                 _Bar(width: full, height: ch * 0.06, lo: s.lo, hi: s.hi, flow: s.flow, value: v, color: col));
           }
+        } else if (zh == 4) { // the full height: its name, the gauge big, the session's lowest and highest under it
+          final gs4 = min(w - 2 * pad, h * 0.62), gy = pad + ch * 0.3;
+          at(Alignment.topLeft, pad, pad,
+              SizedBox(
+                  width: full,
+                  child: Text(s.name,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: g.style(g.fs(0.2), FontWeight.w400, _w70))));
+          if (s.numeric) {
+            out.add(Positioned(
+                left: (w - gs4) / 2,
+                top: gy,
+                width: gs4,
+                height: gs4,
+                child: _Arc(lo: s.lo, hi: s.hi, flow: s.flow, value: v, color: col)));
+          }
+          at(Alignment.center, 0, gy + gs4 / 2 - h / 2 - gs4 * 0.04, g.fig(st, v, 0.95, 0.95 * 0.34, gs4 * 0.56));
+          final gut = pad * 3, colw = (w - 2 * pad - gut) / 2, y = (gy + gs4 + h - pad) / 2 - h / 2;
+          final lr = (w - 5 * pad) / 2 * 0.55;
+          at(Alignment.centerLeft, pad, y, g.cap('LOW'));
+          at(Alignment.centerLeft, pad + colw + gut, y, g.cap('HIGH'));
+          at(Alignment.centerRight, -(pad + colw + gut), y, g.fig(st, _lo[st] ?? double.nan, 0.46, 0.46 * 0.37, lr));
+          at(Alignment.centerRight, -pad, y, g.fig(st, _hi[st] ?? double.nan, 0.46, 0.46 * 0.37, lr));
         } else { // a gauge; the 4x2 its name, the figure and the session's lowest and highest beside it
           final gx = zw >= 4 ? (2 * g.geom.cw + GridGeom.gap) / 2 : w / 2;
           if (s.numeric) {
@@ -1191,7 +1213,10 @@ class BtGridState extends State<BtGrid> {
   void _gauge(_G g, List<Widget> out, GwType t, double w, double h, int zw, int zh) {
     final o = widget.obd, pad = g.pad, ch = g.ch, cw = g.geom.cw;
     final sq = zw >= 2 ? min(2 * cw + GridGeom.gap, h) : w, gx = zw >= 4 ? (2 * cw + GridGeom.gap) / 2 : w / 2;
-    final full = w - 2 * pad, beside = w - (2 * cw + GridGeom.gap) - 2 * pad, room = zh == 2 ? (sq - 2 * pad) * 0.56 : full;
+    final full = w - 2 * pad, beside = w - (2 * cw + GridGeom.gap) - 2 * pad;
+    final tall = zh == 4, side4 = min(w - 2 * pad, h * 0.64); // (the full height: the gauge big over the top)
+    final room = tall ? side4 * 0.56 : zh == 2 ? (sq - 2 * pad) * 0.56 : full;
+    final wordStyle = g.style(g.fs(tall ? 0.2 : 0.15), FontWeight.w400, _w54);
     double arcV = double.nan;
     var arcC = kAccent;
     late Widget fig, word;
@@ -1203,28 +1228,47 @@ class BtGridState extends State<BtGrid> {
         final lim = g.gs[bsSpeedLimit];
         final over = !v.isNaN && !lim.isNaN && lim > 0 && v > lim + 3; // over the limit: amber
         fig = g.run(v.isNaN ? '—' : '${v.round()}', '', v.isNaN ? _w38 : over ? kWarn : Colors.white,
-            (zh == 2 ? 0.62 : 0.5) * (v.isNaN ? 0.6 : 1), 0.15, room);
-        word = Text(o.kph ? 'km/h' : 'mph', style: g.style(g.fs(0.15), FontWeight.w400, _w54));
+            (tall ? 1.15 : zh == 2 ? 0.62 : 0.5) * (v.isNaN ? 0.6 : 1), 0.15, room);
+        word = Text(o.kph ? 'km/h' : 'mph', style: wordStyle);
         (arcV, arcC) = (v, over ? kWarn : kAccent);
         sides = [('LIMIT', bsSpeedLimit), ('GEAR', bsGear), ('PEDAL', bsPedal), ('ASSIST', bsAutopilot)];
       case GwType.power:
         final v = g.gs[bsPower];
-        fig = g.fig(bsPower, v, zh == 2 ? 0.52 : 0.46, 0.16, room);
+        fig = g.fig(bsPower, v, tall ? 1.0 : zh == 2 ? 0.52 : 0.46, tall ? 0.26 : 0.16, room);
         word = g.cap('POWER');
         (arcV, arcC) = (v, !v.isNaN && v < 0 ? kRegen : kAccent);
         sides = [('FRONT', bsFrontKw), ('REAR', bsRearKw), ('MAX OUT', bsMaxDischarge), ('MAX REGEN', bsMaxRegen)];
       default: // the battery
         final soc = g.gs[bsSoc];
-        fig = g.fig(bsSoc, soc, zh == 2 ? 0.52 : 0.46, 0.17, room);
+        fig = g.fig(bsSoc, soc, tall ? 1.0 : zh == 2 ? 0.52 : 0.46, tall ? 0.28 : 0.17, room);
         final (n, u, _) = g.fmt(bsRange, g.gs[bsRange]);
-        word = Text('$n $u'.trim(), style: g.style(g.fs(0.15), FontWeight.w400, _w54));
+        word = Text('$n $u'.trim(), style: wordStyle);
         // low: amber at 20 %, red at 10 %
         (arcV, arcC) = (soc, !soc.isNaN && soc <= 10 ? kAlert : !soc.isNaN && soc <= 20 ? kWarn : kRegen);
         sides = [('LEFT', bsPackLeft), ('CELLS', bsCellTmin), ('IMBALANCE', bsImbalance), ('HEATING', bsHeating)];
     }
+    final lo = t == GwType.power ? -100.0 : 0.0;
+    final hi = t == GwType.speed ? (o.kph ? 200.0 : 125.0) : t == GwType.power ? 300.0 : 100.0;
+    if (tall) { // the gauge big over the top, its four figures under it, two by two
+      out.add(Positioned(
+          left: (w - side4) / 2,
+          top: pad,
+          width: side4,
+          height: side4,
+          child: _Arc(lo: lo, hi: hi, flow: t != GwType.battery, value: arcV, color: arcC)));
+      final cy = pad + side4 / 2 - h / 2; // the gauge's middle, from the card's
+      out.add(_at(Alignment.center, 0, cy - side4 * 0.06, fig));
+      out.add(_at(Alignment.topCenter, 0, pad + side4 / 2 + side4 * 0.16, word));
+      final top = pad + side4 + pad * 0.5, rh = (h - top - pad) / 2, gut = pad * 3, colw = (w - 2 * pad - gut) / 2;
+      for (var k = 0; k < 4; k++) {
+        final y = top + (k ~/ 2 + 0.5) * rh - h / 2, x0 = pad + (k % 2) * (colw + gut);
+        out.add(_at(Alignment.centerLeft, x0, y, g.cap(sides[k].$1)));
+        out.add(_at(Alignment.centerRight, -(w - x0 - colw), y,
+            g.fig(sides[k].$2, g.gs[sides[k].$2], 0.4, 0.14, (w - 5 * pad) / 2 * 0.55)));
+      }
+      return;
+    }
     if (zh == 2) {
-      final lo = t == GwType.power ? -100.0 : 0.0;
-      final hi = t == GwType.speed ? (o.kph ? 200.0 : 125.0) : t == GwType.power ? 300.0 : 100.0;
       final s = sq - 2 * pad;
       out.add(Positioned(
           left: gx - s / 2,

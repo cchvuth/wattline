@@ -157,7 +157,8 @@ void main() {
   testWidgets('grid: every widget at every size', (t) async {
     final o = Panda()..fromBt(_driving());
     final key = await show(t, {'gridMode': 2, 'grid': _everySize()}, o, _bt());
-    final pages = gridPack(gridParse(_everySize()), 8).$2;
+    final (places, pages) = gridPack(gridParse(_everySize()), 8);
+    expect(places.every((p) => p.page >= 0), isTrue); // (each one shown, the 4x4s too)
     for (var p = 1; p <= pages; p++) {
       await shot(t, key, 'sizes-$p');
       if (p < pages) await nextPage(t);
