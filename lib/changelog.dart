@@ -12,6 +12,17 @@ typedef Change = ({String version, String title, List<String> notes, List<String
 
 const kChangelog = <Change>[
   (
+    version: '1.7.7',
+    title: 'Clearer icons',
+    notes: [
+      'Redrawn car-function icons: parts that are different things no longer touch',
+      'Arrowheads are rounded triangles, whole even on a curved arrow',
+      'Badges sit in a row under the symbol and never cut it',
+      'Bug fixes and improvements',
+    ],
+    shots: ['icons-clear.jpg'],
+  ),
+  (
     version: '1.7.6',
     title: 'Grid pages that follow the car',
     notes: [
