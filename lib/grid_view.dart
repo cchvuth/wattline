@@ -82,7 +82,7 @@ const _minText = 11.0, _minCap = 12.0, _minUnit = 11.0;
 class _Pick {
   const _Pick(this.word, {this.head = false, this.red = false, this.onTap, this.icon});
   final String word;
-  final String? icon; // a button's (kActionIcons), before its word
+  final String? icon; // a button's (an ActionIcon key), before its word
   final bool head, red;
   final VoidCallback? onTap;
 }
@@ -1242,20 +1242,14 @@ class BtGridState extends State<BtGrid> {
         break;
       }
     }
-    // Its icon alone (glyphs.dart kActionIcons, the screens' alike): the name
+    // Its icon alone (glyphs.dart ActionIcon, the screens' alike): the name
     // is the car panel's and the picker's, here it never fit. In the middle
     // of what is over its state, or over its choices.
     final hasState = r != null && !(actMulti(r) && opts && a.options.length <= 4);
     final under = r != null && actMulti(r) ? ch * 0.24 : ch * 0.14; // (a word under it takes more than a dash)
     final bh = ch * 0.45;
     var bot = opts ? pad * 1.6 + bh : hasState ? pad * 1.1 + under : pad, top = hasState || opts ? pad : bot;
-    if (a.tag.isNotEmpty) { // its tag over it, where others share its icon (a side, a level): small, the icon under it
-      final tag = g.cap(a.tag, color: _w70, width: w - pad, centre: true, spaced: false);
-      out.add(_at(Alignment.topCenter, 0, pad * 0.8, tag));
-      top = pad * 0.8 + g.fs(0.13, _minCap) * 1.25 + pad * 0.2;
-      if (!hasState && !opts) bot = pad;
-    }
-    final d = max(0.0, min(ch * (zh == 2 ? 0.7 : 0.44), h - top - bot));
+    final d = max(0.0, min(min(ch * (zh == 2 ? 0.7 : 0.44) * (a.icon.contains('+') ? 1.3 : 1), h - top - bot), w - 2 * pad)); // (a badge read; never past its card)
     out.add(_at(Alignment.topCenter, 0, top + (h - top - bot - d) / 2, ActionIcon(a.icon, size: d, color: Colors.white)));
     if (opts) { // its options as buttons, in one row, big enough for a finger on the move
       final n = min(a.options.length, 4), g8 = pad * 0.6, bw = (w - 2 * pad - (n - 1) * g8) / n;

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tesla_dash/bt_stats.dart';
 import 'package:tesla_dash/car_actions.dart';
 import 'package:tesla_dash/commander.dart';
+import 'package:tesla_dash/glyphs.dart';
 import 'package:tesla_dash/grid.dart';
 import 'package:tesla_dash/panda.dart';
 
@@ -370,6 +371,17 @@ void main() {
       expect(Trips()..load('garbage'), isA<Trips>().having((x) => x.day, 'day', -1));
     });
   });
+  test('no two car actions share an icon; each symbol exists, each C name differs', () {
+    final icons = [for (final a in kCarActions) a.icon];
+    expect(icons.toSet(), hasLength(icons.length));
+    for (final k in icons) {
+      final base = k.split('+').first;
+      expect(kActionIcons.containsKey(base) || kActionSvgs.containsKey(base), isTrue, reason: k);
+      if (k.contains('+')) expect(badgeOk(k.substring(k.indexOf('+') + 1)), isTrue, reason: k);
+    }
+    expect({for (final k in icons) actionIconName(k)}, hasLength(icons.length));
+  });
+
   test('the page automation: a situation once it has held (2 s; charging 10 s), said once', () {
     final gs = List<double>.filled(bsGear + bsPower + 10, double.nan);
     final t = GridSituation();

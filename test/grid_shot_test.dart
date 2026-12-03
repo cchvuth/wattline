@@ -123,7 +123,7 @@ void main() {
     final key = await show(t, {'gridMode': 2}, o, _bt());
     expect(find.byType(PageView), findsOneWidget); // the grid in the dash's place
     expect(find.text('POWER'), findsOneWidget);
-    expect(_icon('high'), findsOneWidget); // page 1: driving
+    expect(_icon('svg_light_high_beam'), findsOneWidget); // page 1: driving
     await shot(t, key, 'default');
     await nextPage(t);
     expect(_icon('trunk'), findsOneWidget); // page 2: parked
@@ -515,5 +515,5 @@ void main() {
   });
 }
 
-/// A grid button by its icon (kActionIcons' key).
+/// A grid button by its icon (its ActionIcon key).
 Finder _icon(String key) => find.byWidgetPredicate((w) => w is ActionIcon && w.icon == key);

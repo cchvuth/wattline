@@ -10,7 +10,7 @@ import 'package:tesla_dash/glyphs.dart';
 void main() {
   testWidgets('glyphs', (t) async {
     final key = GlobalKey();
-    t.view.physicalSize = const Size(1400, 1100); // room for a row more as glyphs are added (the car actions' too)
+    t.view.physicalSize = const Size(1400, 1300); // room for a row more as glyphs are added (the car actions' too)
     t.view.devicePixelRatio = 1;
     await t.pumpWidget(Directionality(
       textDirection: TextDirection.ltr,

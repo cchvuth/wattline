@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+part 'action_svgs.dart'; // the icon review's winners, drawn from their SVGs (kActionSvgs)
+
 /// The dash's icons, on Material's 24-unit grid with one stroke and round
 /// ends. Frunk, trunk, recirculation, charge port and the doors are the
 /// car's own icons: traced from photos of its screen and of its manual door
@@ -33,18 +35,9 @@ enum Glyph {
   massage,
   defrost,
   // The car actions' own (kActionIcons), where Material has nothing that says it.
-  seatHeat,
-  seatCool,
-  wheelHeat,
-  batteryHeat,
-  regen,
-  fogFront,
-  fogRear,
-  wiper,
   hazard,
   turnLeft,
   turnRight,
-  horn,
   gearP,
   gearR,
   gearN,
@@ -52,28 +45,6 @@ enum Glyph {
   gearDP,
   gearRP,
   gearDR,
-  parkBrake,
-  stopHold,
-  stopCreep,
-  stopRoll,
-  brakeLights,
-  ventWindows,
-  tent,
-  mirrorFold,
-  mirrorDim,
-  cruiseUp,
-  cruiseDown,
-  followDistance,
-  massageL,
-  massageR,
-  glovebox,
-  accel,
-  climatePower,
-  seatAdjust,
-  seatProfile,
-  suspension,
-  chime,
-  seatStore,
 }
 
 class GlyphIcon extends StatelessWidget {
@@ -948,27 +919,15 @@ final kDiscBrake = () {
 /// set, rendered (wattline-embedded ui/assets/export_test.dart: `ic_a_<key>`).
 const kActionIcons = <String, Object>{
   'trunk': Glyph.trunk, 'frunk': Glyph.frunk, 'door_fl': Glyph.doorFL, 'door_fr': Glyph.doorFR,
-  'door_rl': Glyph.doorRL, 'door_rr': Glyph.doorRR, 'charge_port': Glyph.chargePort, 'mirror': Glyph.mirrorTilt,
-  'recirc': Glyph.recirc, 'interior': Glyph.interiorLight, 'massage_l': Glyph.massageL, 'massage_r': Glyph.massageR, 'low': Glyph.lowBeam,
-  'high': Glyph.highBeam, 'grip': Glyph.grip, 'fan': Glyph.fan, 'autopilot': Glyph.autopilot, 'cruise': Glyph.cruise,
-  'washer': Glyph.washer, 'defrost': Glyph.defrost,
-  'glovebox': Glyph.glovebox, 'speed': Glyph.accel, 'regen': Glyph.regen,
-  'cruise_up': Glyph.cruiseUp, 'cruise_down': Glyph.cruiseDown, 'gap': Glyph.followDistance,
-  'vol_down': Icons.volume_down, 'vol_up': Icons.volume_up, 'next': Icons.skip_next, 'prev': Icons.skip_previous,
-  'play': Icons.play_arrow, 'thermostat': Icons.thermostat, 'battery_heat': Glyph.batteryHeat, 'mirror_dim': Glyph.mirrorDim, 'mirror_fold': Glyph.mirrorFold, 'seat_heat': Glyph.seatHeat, 'seat_cool': Glyph.seatCool, 'wheel_heat': Glyph.wheelHeat,
-  'snow': Icons.ac_unit, 'seat': Glyph.seatAdjust, 'seat_profile': Glyph.seatProfile, 'save': Glyph.seatStore, 'shield': Icons.shield_outlined,
-  'pets': Icons.pets, 'camp': Glyph.tent, 'power': Glyph.climatePower, 'window': Glyph.ventWindows,
-  'air': Icons.air, 'fog': Glyph.fogFront, 'fog_rear': Glyph.fogRear, 'brake_lights': Glyph.brakeLights, 'wiper': Glyph.wiper,
-  'hold': Glyph.stopHold, 'creep': Glyph.stopCreep, 'roll': Glyph.stopRoll, 'tune': Glyph.suspension,
-  'track': Icons.sports_score, 'turn_l': Glyph.turnLeft, 'turn_r': Glyph.turnRight, 'honk': Glyph.horn,
-  'hazard': Glyph.hazard, 'mic': Icons.mic, 'camera': Icons.videocam, 'gear_p': Glyph.gearP,
+  'door_rl': Glyph.doorRL, 'door_rr': Glyph.doorRR, 'next': Icons.skip_next, 'prev': Icons.skip_previous,
+  'turn_l': Glyph.turnLeft, 'turn_r': Glyph.turnRight, 'hazard': Glyph.hazard, 'gear_p': Glyph.gearP,
   'gear_r': Glyph.gearR, 'gear_n': Glyph.gearN, 'gear_d': Glyph.gearD, 'gear_dp': Glyph.gearDP,
-  'gear_rp': Glyph.gearRP, 'gear_dr': Glyph.gearDR, 'park_brake': Glyph.parkBrake, 'lock': Icons.lock, 'lock_open': Icons.lock_open, 'child': Icons.child_care,
-  'light': Icons.wb_iridescent, 'thanks': Icons.thumb_up_outlined, 'truck': Icons.local_shipping_outlined,
-  'wash': Icons.local_car_wash, 'grok': Icons.smart_toy_outlined, 'walk': Glyph.chime,
+  'gear_rp': Glyph.gearRP, 'gear_dr': Glyph.gearDR, 'lock': Icons.lock, 'thanks': Icons.thumb_up_outlined,
 };
 
-/// [key]'s icon from [kActionIcons] (none: an empty box of its size).
+/// [icon]'s picture: a key of [kActionSvgs] (the drawn ones) or [kActionIcons],
+/// or "key+badge" (car_actions.dart: each action's icon its own), the symbol
+/// at 70 % at the top middle, its badge in the row under it (see [_badge]).
 class ActionIcon extends StatelessWidget {
   const ActionIcon(this.icon, {super.key, this.size = 24, this.color});
 
@@ -977,53 +936,383 @@ class ActionIcon extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => switch (kActionIcons[icon]) {
-        Glyph g => GlyphIcon(g, size: size, color: color),
-        IconData i => Icon(i, size: size, color: color),
-        _ => SizedBox.square(dimension: size),
+  Widget build(BuildContext context) {
+    final plus = icon.indexOf('+');
+    final base = plus < 0 ? icon : icon.substring(0, plus);
+    final c = color ?? IconTheme.of(context).color ?? Colors.white;
+    if (plus >= 0) {
+      return CustomPaint(size: Size.square(size), painter: _BadgedPainter(kActionSvgs[base] ?? kActionIcons[base], icon.substring(plus + 1), c));
+    }
+    if (kActionSvgs[icon] case final els?) return CustomPaint(size: Size.square(size), painter: _SvgPainter(els, c));
+    return switch (kActionIcons[base]) {
+      Glyph g => GlyphIcon(g, size: size, color: color),
+      IconData i => Icon(i, size: size, color: color),
+      _ => SizedBox.square(dimension: size),
+    };
+  }
+}
+
+/// The name an action's icon goes by in C (the screens' `ic_a_<name>`): the
+/// key with its marks spelled out (wattline-embedded tools/gen_car_actions.py
+/// does the same).
+final _cName = RegExp(r'[a-z0-9_]');
+String actionIconName(String key) {
+  final b = StringBuffer();
+  for (final ch in key.toLowerCase().split('')) {
+    b.write(switch (ch) { '+' => '_p_', '-' => 'n', ':' => '_', '.' => 'd', '%' => 'c', _ => _cName.hasMatch(ch) ? ch : '_' });
+  }
+  return '$b';
+}
+
+class _BadgedPainter extends CustomPainter {
+  _BadgedPainter(this.base, this.badge, this.color);
+
+  final Object? base;
+  final String badge;
+  final Color color;
+  static const k = 0.7; // the symbol's share: whole, at the top middle; its badge in the row under it
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.saveLayer(Offset.zero & size, Paint());
+    final s = size.width, x0 = s * (1 - k) / 2;
+    switch (base) {
+      case Glyph g:
+        canvas.save();
+        canvas.translate(x0, 0);
+        _GlyphPainter(g, color).paint(canvas, Size.square(s * k));
+        canvas.restore();
+      case IconData i:
+        final tp = TextPainter(
+            textDirection: TextDirection.ltr,
+            text: TextSpan(
+                text: String.fromCharCode(i.codePoint),
+                style: TextStyle(fontFamily: i.fontFamily, package: i.fontPackage, fontSize: s * k, color: color, height: 1)))
+          ..layout();
+        tp.paint(canvas, Offset(x0, 0));
+        tp.dispose();
+      case List<SvgEl> els:
+        canvas.save();
+        canvas.translate(x0, 0);
+        _SvgPainter(els, color).paint(canvas, Size.square(s * k));
+        canvas.restore();
+    }
+    canvas.scale(s / 24);
+    _badge(canvas, badge, color);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_BadgedPainter old) => old.base != base || old.badge != badge || old.color != color;
+}
+
+// ---- the badges: on the 24 grid, in the row under the symbol ----
+
+/// A character of the badges' stroke font in the box x 0..4, y 0..6.
+Path _char(String ch) {
+  final p = Path();
+  switch (ch) {
+    case '0' || 'O':
+      p.addOval(const Rect.fromLTWH(0, 0, 4, 6));
+    case '1':
+      p..moveTo(0.9, 1.3)..lineTo(2.2, 0)..lineTo(2.2, 6);
+    case '2':
+      p..moveTo(0, 1.4)..quadraticBezierTo(0.2, 0, 2, 0)..quadraticBezierTo(4, 0, 4, 1.7)..quadraticBezierTo(4, 3, 0, 6)..lineTo(4, 6);
+    case '3':
+      p..moveTo(0.2, 0.8)..quadraticBezierTo(2, -0.6, 3.6, 0.8)..quadraticBezierTo(4.2, 2.6, 1.6, 2.9)
+        ..quadraticBezierTo(4.4, 3.2, 3.8, 5.2)..quadraticBezierTo(2, 6.8, 0, 5.3);
+    case '4':
+      p..moveTo(3, 6)..lineTo(3, 0)..lineTo(0, 4.2)..lineTo(4, 4.2);
+    case '5':
+      p..moveTo(3.8, 0)..lineTo(0.4, 0)..lineTo(0.2, 2.7)..quadraticBezierTo(3.9, 1.9, 4, 4)..quadraticBezierTo(4, 6, 2, 6)
+        ..quadraticBezierTo(0.6, 6, 0, 5.2);
+    case '6':
+      p..moveTo(3.6, 0.4)..quadraticBezierTo(0, 0, 0, 4)..quadraticBezierTo(0, 6, 2, 6)..quadraticBezierTo(4, 6, 4, 4.2)
+        ..quadraticBezierTo(4, 2.6, 2, 2.6)..quadraticBezierTo(0.3, 2.6, 0, 4);
+    case '7':
+      p..moveTo(0, 0)..lineTo(4, 0)..lineTo(1.4, 6);
+    case '8':
+      p..addOval(Rect.fromCircle(center: const Offset(2, 1.45), radius: 1.45))
+        ..addOval(Rect.fromCircle(center: const Offset(2, 4.35), radius: 1.65));
+    case '9':
+      p..moveTo(0.4, 5.6)..quadraticBezierTo(4, 6, 4, 2)..quadraticBezierTo(4, 0, 2, 0)..quadraticBezierTo(0, 0, 0, 1.8)
+        ..quadraticBezierTo(0, 3.4, 2, 3.4)..quadraticBezierTo(3.7, 3.4, 4, 2);
+    case '+':
+      p..moveTo(0, 3)..lineTo(4, 3)..moveTo(2, 1)..lineTo(2, 5);
+    case '-':
+      p..moveTo(0.4, 3)..lineTo(3.6, 3);
+    case 'A':
+      p..moveTo(0, 6)..lineTo(2, 0)..lineTo(4, 6)..moveTo(0.8, 3.8)..lineTo(3.2, 3.8);
+    case 'C':
+      p..moveTo(4, 0.8)..quadraticBezierTo(3.2, 0, 2, 0)..quadraticBezierTo(0, 0, 0, 3)..quadraticBezierTo(0, 6, 2, 6)
+        ..quadraticBezierTo(3.2, 6, 4, 5.2);
+    case 'D':
+      p..moveTo(0, 0)..lineTo(0, 6)..lineTo(1.6, 6)..quadraticBezierTo(4, 6, 4, 3)..quadraticBezierTo(4, 0, 1.6, 0)..close();
+    case 'F':
+      p..moveTo(4, 0)..lineTo(0, 0)..lineTo(0, 6)..moveTo(0, 3)..lineTo(3, 3);
+    case 'H':
+      p..moveTo(0, 0)..lineTo(0, 6)..moveTo(4, 0)..lineTo(4, 6)..moveTo(0, 3)..lineTo(4, 3);
+    case 'I':
+      p..moveTo(2, 0)..lineTo(2, 6)..moveTo(0.8, 0)..lineTo(3.2, 0)..moveTo(0.8, 6)..lineTo(3.2, 6);
+    case 'L':
+      p..moveTo(0, 0)..lineTo(0, 6)..lineTo(4, 6);
+    case 'M':
+      p..moveTo(0, 6)..lineTo(0, 0)..lineTo(2, 4.4)..lineTo(4, 0)..lineTo(4, 6);
+    case 'N':
+      p..moveTo(0, 6)..lineTo(0, 0)..lineTo(4, 6)..lineTo(4, 0);
+    case 'P' || 'R':
+      p..moveTo(0, 6)..lineTo(0, 0)..lineTo(2.6, 0)..quadraticBezierTo(4, 0, 4, 1.7)..quadraticBezierTo(4, 3.4, 2.6, 3.4)
+        ..lineTo(0, 3.4);
+      if (ch == 'R') p..moveTo(2, 3.4)..lineTo(4, 6);
+    case 'S':
+      p..moveTo(4, 0.8)..quadraticBezierTo(3.4, 0, 2, 0)..quadraticBezierTo(0, 0, 0, 1.6)..quadraticBezierTo(0, 3, 2, 3)
+        ..quadraticBezierTo(4, 3, 4, 4.4)..quadraticBezierTo(4, 6, 2, 6)..quadraticBezierTo(0.6, 6, 0, 5.2);
+    case 'T':
+      p..moveTo(0, 0)..lineTo(4, 0)..moveTo(2, 0)..lineTo(2, 6);
+    case 'X':
+      p..moveTo(0, 0)..lineTo(4, 6)..moveTo(4, 0)..lineTo(0, 6);
+  }
+  return p;
+}
+
+/// Whether [spec] (an icon's part after '+') is a badge [_badge] draws.
+@visibleForTesting
+bool badgeOk(String spec) {
+  final colon = spec.indexOf(':');
+  final kind = colon < 0 ? spec : spec.substring(0, colon), arg = colon < 0 ? '' : spec.substring(colon + 1);
+  return switch (kind) {
+    's' || 't' || 'xo' => arg.isNotEmpty && arg.split('').every((ch) => _char(ch).computeMetrics().isNotEmpty),
+    'm' || 'mt' || 'mo' => const {'FL', 'FR', 'RL', 'RR', 'RC', 'R', 'A', 'B'}.contains(arg),
+    'v' || 'vt' => const {'0', '1', '2', '3', '4'}.contains(arg),
+    'l' => arg == '+' || arg == '-',
+    'chev' => arg == 'L' || arg == 'R',
+    'g' => kActionIcons[arg] is Glyph,
+    'mi' => _badgeIcons.containsKey(arg),
+    'p' => RegExp(r'^[.\-_o]+$').hasMatch(arg),
+    'off' || 'tg' || 'spin' => arg.isEmpty,
+    _ => false,
+  };
+}
+
+/// Material icons a badge may show (mi:KEY).
+const _badgeIcons = <String, IconData>{
+  'thumb': Icons.thumb_up, 'mute': Icons.volume_off, 'hand': Icons.back_hand, 'lock': Icons.lock, 'mtn': Icons.landscape,
+};
+
+/// [spec]: what tells this action from the others sharing its symbol, drawn
+/// centred in the row under it (y 17.6 to 24; the symbol never covered). One
+/// rule for a toggle: the two arrows before the badge (tg alone, or t / mt /
+/// vt); "set to" has no mark.
+///  s:TEXT  the text cut out of a filled badge;  t:TEXT  the same, a toggle
+///  xo:TEXT  the text, the power-off sign beside it (that one off)
+///  m:SEATS / mt:SEATS / mo:SEATS  the seat map (front 2, rear 3; FL FR RL RR
+///          RC, R the rear row, A all, B the rear doors): the chosen solid,
+///          the rest hollow; a toggle; off (the power-off sign beside it)
+///  v:N / vt:N  a level 0-4, four bars rising (lit solid, the rest hollow)
+///  l:+ / l:-  a closed loop arrow, + or - in it;  off  the power-off sign
+///  tg  the toggle's arrows;  chev:L / chev:R  three chevrons (a short signal)
+///  spin  a wheel spinning;  g:KEY  a kActionIcons glyph, small;  mi:KEY  a
+///  Material icon, small (_badgeIcons);  p:PATTERN  ticks and dashes cut out
+///  of a filled badge ('.' a tick, '-' a dash, '_' a long dash, 'o' a dot)
+void _badge(Canvas c, String spec, Color color) {
+  final colon = spec.indexOf(':');
+  final kind = colon < 0 ? spec : spec.substring(0, colon), arg = colon < 0 ? '' : spec.substring(colon + 1);
+  Paint pen(double w) => Paint()
+    ..color = color
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = w
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round;
+  final fill = Paint()..color = color;
+  const top = 17.6, bottom = 24.0, mid = (top + bottom) / 2, h = bottom - top;
+  final toggle = kind == 't' || kind == 'mt' || kind == 'vt' || kind == 'tg';
+  // the parts laid out left to right, centred: each a width and a painter from its left edge
+  final parts = <(double, void Function(double x))>[];
+  void arrows(double x) {
+    c.drawLine(Offset(x, top + 1.7), Offset(x + 4.4, top + 1.7), pen(1.1));
+    _head(c, Offset(x + 4.4, top + 1.7), 0, pen(1.1), 1.4);
+    c.drawLine(Offset(x, bottom - 1.7), Offset(x + 4.4, bottom - 1.7), pen(1.1));
+    _head(c, Offset(x, bottom - 1.7), pi, pen(1.1), 1.4);
+  }
+  void offSign(double x) {
+    final ctr = Offset(x + 2.7, mid + 0.3);
+    c.drawArc(Rect.fromCircle(center: ctr, radius: 2.5), -pi / 2 + 0.75, 2 * pi - 1.5, false, pen(1.1));
+    c.drawLine(Offset(ctr.dx, top + 0.3), Offset(ctr.dx, mid + 0.2), pen(1.1));
+  }
+  void text(String t) {
+    const ck = 0.72;
+    final n = t.length, w = (n * 4 + (n - 1) * 1.8) * ck + 3;
+    parts.add((w, (x) {
+      final box = RRect.fromLTRBR(x, top, x + w, bottom, const Radius.circular(2));
+      c.drawRRect(box, fill);
+      c.save();
+      c.translate(x + 1.5, top + (h - 6 * ck) / 2);
+      c.scale(ck);
+      final cut = pen(1.5 / ck)..blendMode = BlendMode.clear;
+      for (var i = 0; i < n; i++) {
+        c.save();
+        c.translate(i * 5.8, 0);
+        c.drawPath(_char(t[i]), cut);
+        c.restore();
+      }
+      c.restore();
+    }));
+  }
+  void seatMap(String which) {
+    const w = 13.0;
+    parts.add((w, (x) {
+      final on = switch (which) {
+        'R' => const {'RL', 'RC', 'RR'},
+        'A' => const {'FL', 'FR', 'RL', 'RC', 'RR'},
+        'B' => const {'RL', 'RR'},
+        _ => {which},
       };
+      const fh = 2.7, gap = 0.7;
+      final fw = (w - gap) / 2, rw = (w - 2 * gap) / 3, fy = top + 0.1, ry = top + fh + 0.9;
+      final seats = <String, Rect>{
+        'FL': Rect.fromLTWH(x, fy, fw, fh), 'FR': Rect.fromLTWH(x + fw + gap, fy, fw, fh),
+        'RL': Rect.fromLTWH(x, ry, rw, fh), 'RC': Rect.fromLTWH(x + rw + gap, ry, rw, fh),
+        'RR': Rect.fromLTWH(x + 2 * (rw + gap), ry, rw, fh),
+      };
+      for (final MapEntry(:key, :value) in seats.entries) {
+        final r = RRect.fromRectAndRadius(value, const Radius.circular(0.6));
+        on.contains(key) ? c.drawRRect(r, fill) : c.drawRRect(r.deflate(0.3), pen(0.6)); // (the chosen solid, the rest hollow)
+      }
+    }));
+  }
+  if (toggle) parts.add((4.6, arrows));
+  switch (kind) {
+    case 's' || 't':
+      text(arg);
+    case 'xo':
+      text(arg);
+      parts.add((5.4, offSign));
+    case 'm' || 'mt':
+      seatMap(arg);
+    case 'mo':
+      seatMap(arg);
+      parts.add((5.4, offSign));
+    case 'v' || 'vt':
+      final lv = int.parse(arg);
+      parts.add((10.4, (x) {
+        for (var i = 0; i < 4; i++) {
+          final bx = x + i * 2.7, bh = 1.8 + i * 1.45;
+          final r = RRect.fromLTRBR(bx, bottom - 0.3 - bh, bx + 2.1, bottom - 0.3, const Radius.circular(0.5));
+          i < lv ? c.drawRRect(r, fill) : c.drawRRect(r.deflate(0.3), pen(0.6));
+        }
+      }));
+    case 'l':
+      parts.add((6.4, (x) {
+        final ctr = Offset(x + 3.2, mid), r = 2.9;
+        c.drawArc(Rect.fromCircle(center: ctr, radius: r), -0.35 * pi, 1.7 * pi, false, pen(1.1));
+        final a = 1.35 * pi;
+        _head(c, ctr + Offset(cos(a), sin(a)) * r, a + pi / 2 + 0.2, pen(1.1), 1.5);
+        c.drawLine(ctr - const Offset(1.3, 0), ctr + const Offset(1.3, 0), pen(1));
+        if (arg == '+') c.drawLine(ctr - const Offset(0, 1.3), ctr + const Offset(0, 1.3), pen(1));
+      }));
+    case 'off':
+      parts.add((5.4, offSign));
+    case 'chev':
+      final d = arg == 'L' ? -1.0 : 1.0;
+      parts.add((9.6, (x) {
+        for (var k = 0; k < 3; k++) {
+          final cx = x + 1.6 + k * 3.2;
+          c.drawPath(
+              Path()
+                ..moveTo(cx - 1.1 * d, top + 0.8)
+                ..lineTo(cx + 1.1 * d, mid)
+                ..lineTo(cx - 1.1 * d, bottom - 0.8),
+              pen(1.1));
+        }
+      }));
+    case 'spin':
+      parts.add((9, (x) {
+        final ctr = Offset(x + 4.5, mid);
+        c.drawCircle(ctr, 2.4, pen(1.1));
+        c.drawCircle(ctr, 0.7, fill);
+        c.drawArc(Rect.fromCircle(center: ctr, radius: 3.9), -0.9 * pi, 0.55 * pi, false, pen(0.9));
+        c.drawArc(Rect.fromCircle(center: ctr, radius: 3.9), 0.1 * pi, 0.55 * pi, false, pen(0.9));
+      }));
+    case 'g':
+      parts.add((h, (x) {
+        final g = kActionIcons[arg];
+        if (g is! Glyph) return;
+        c.save();
+        c.translate(x, top);
+        _GlyphPainter(g, color).paint(c, Size.square(h));
+        c.restore();
+      }));
+    case 'mi':
+      final ic = _badgeIcons[arg];
+      if (ic != null) {
+        parts.add((h, (x) {
+          final tp = TextPainter(
+              textDirection: TextDirection.ltr,
+              text: TextSpan(
+                  text: String.fromCharCode(ic.codePoint),
+                  style: TextStyle(fontFamily: ic.fontFamily, package: ic.fontPackage, fontSize: h, color: color, height: 1)))
+            ..layout();
+          tp.paint(c, Offset(x, top));
+          tp.dispose();
+        }));
+      }
+    case 'p':
+      double len(String ch) => switch (ch) { '.' => 1.0, '-' => 3.0, '_' => 6.2, _ => 1.8 };
+      var w = 3.0;
+      for (final ch in arg.split('')) {
+        w += len(ch) + 1.6;
+      }
+      w -= 1.6;
+      parts.add((w, (x) {
+        final box = RRect.fromLTRBR(x, top + 0.6, x + w, bottom - 0.6, const Radius.circular(2));
+        c.drawRRect(box, fill);
+        var px = x + 1.5;
+        for (final ch in arg.split('')) {
+          final l = len(ch);
+          if (ch == 'o') {
+            c.drawCircle(Offset(px + 0.9, mid), 0.95, Paint()..blendMode = BlendMode.clear);
+          } else {
+            c.drawLine(Offset(px, mid), Offset(px + l, mid), pen(1.6)..blendMode = BlendMode.clear);
+          }
+          px += l + 1.6;
+        }
+      }));
+  }
+  const gap = 1.2;
+  var total = -gap;
+  for (final (w, _) in parts) {
+    total += w + gap;
+  }
+  var x = 12 - total / 2;
+  for (final (w, paint) in parts) {
+    paint(x);
+    x += w + gap;
+  }
 }
 
 // ---- the car actions' glyphs (kActionIcons), on the same 24 grid and line ----
 
-/// Heat waves rising from [bottom] to [top] at each x (the defrost's).
-void _waves(Canvas c, List<double> xs, double top, double bottom, Paint line) {
-  final h = bottom - top;
-  for (final x in xs) {
-    c.drawPath(
-        Path()
-          ..moveTo(x, bottom)
-          ..quadraticBezierTo(x - 1.5, bottom - h / 4, x, bottom - h / 2)
-          ..quadraticBezierTo(x + 1.5, bottom - 3 * h / 4, x, top),
-        line);
-  }
-}
-
-/// A front seat from the side: the backrest, the cushion, its post.
-void _sideSeat(Canvas c, Paint line) {
-  c
-    ..save()
-    ..translate(5.4, 8.6)
-    ..rotate(-0.14)
-    ..drawRRect(RRect.fromLTRBR(-1.9, -5.6, 1.9, 5.6, const Radius.circular(1.9)), line)
-    ..restore()
-    ..drawRRect(RRect.fromLTRBR(4, 13.6, 15.4, 17, const Radius.circular(1.7)), line)
-    ..drawLine(const Offset(9.2, 17), const Offset(9.2, 20.6), line)
-    ..drawLine(const Offset(6.4, 20.6), const Offset(12, 20.6), line);
-}
-
-/// A battery lying down in [r], its terminal at the right.
-void _battery(Canvas c, Rect r, Paint line) {
-  c
-    ..drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(2)), line)
-    ..drawLine(Offset(r.right + 2, r.center.dy - r.height * 0.18), Offset(r.right + 2, r.center.dy + r.height * 0.18), line);
-}
-
 /// An arrowhead at [tip], pointing along [angle] (radians).
 void _head(Canvas c, Offset tip, double angle, Paint line, [double len = 2.4]) {
-  for (final s in const [-0.62, 0.62]) {
-    c.drawLine(tip, tip - Offset(cos(angle + s), sin(angle + s)) * len, line);
-  }
+  // A rounded triangle (whole on a curve too, where a chevron's inner wing
+  // hides in the shaft), its point just past the shaft's end and round
+  // enough that the shaft ends inside it.
+  final d = Offset(cos(angle), sin(angle)), n = Offset(-d.dy, d.dx);
+  final a = tip + d * 0.2, b = a - d * len, w = len * 0.7;
+  final p = Path()
+    ..moveTo(a.dx, a.dy)
+    ..lineTo((b + n * w).dx, (b + n * w).dy)
+    ..lineTo((b - n * w).dx, (b - n * w).dy)
+    ..close();
+  c
+    ..drawPath(p, Paint()..color = line.color)
+    ..drawPath(
+        p,
+        Paint()
+          ..color = line.color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = line.strokeWidth * 0.85
+          ..strokeJoin = StrokeJoin.round);
 }
 
 /// A gear letter in the box x 8..16, y 7..17.
@@ -1057,135 +1346,8 @@ void _letter(Canvas c, String ch, Paint line) {
   c.drawPath(p, line);
 }
 
-/// A small car from the side, wheels down at y 14 (the stopping modes').
-void _sideCar(Canvas c, Paint line, Paint fill) {
-  c.saveLayer(const Rect.fromLTWH(0, 0, 24, 24), Paint());
-  c.drawPath(
-      Path()
-        ..moveTo(2.6, 13.8)
-        ..lineTo(2.6, 11.4)
-        ..quadraticBezierTo(2.6, 10, 4.2, 9.7)
-        ..lineTo(7.2, 9.1)
-        ..lineTo(9.6, 6)
-        ..lineTo(14.8, 6)
-        ..lineTo(17.4, 9.1)
-        ..lineTo(19.8, 9.5)
-        ..quadraticBezierTo(21.4, 9.8, 21.4, 11.4)
-        ..lineTo(21.4, 13.8)
-        ..close(),
-      line);
-  for (final x in const [7.0, 17.0]) {
-    c.drawCircle(Offset(x, 14), 2.9, Paint()..blendMode = BlendMode.clear);
-    c.drawCircle(Offset(x, 14), 1.9, line);
-  }
-  c.restore();
-}
-
-/// The door mirror on its arm (mirrorTilt's), without its arrow.
-void _mirror(Canvas c, Paint line) {
-  c
-    ..drawRRect(RRect.fromLTRBR(2.8, 4, 14.6, 11.4, const Radius.circular(3.4)), line)
-    ..drawPath(
-        Path()
-          ..moveTo(14.6, 7.7)
-          ..lineTo(19.6, 7.7)
-          ..lineTo(19.6, 11.2),
-        line);
-}
-
-/// [line] for a drawing scaled by [k]: its stroke as wide on the screen.
-Paint _thin(Paint line, double k) => Paint()
-  ..color = line.color
-  ..style = PaintingStyle.stroke
-  ..strokeWidth = line.strokeWidth / k
-  ..strokeCap = StrokeCap.round
-  ..strokeJoin = StrokeJoin.round;
-
 void _actionGlyph(Canvas c, Glyph g, Paint line, Paint fill) {
   switch (g) {
-    case Glyph.seatHeat:
-      // The heated seat (ISO 2575): the seat, heat rising beside its backrest.
-      _sideSeat(c, line);
-      _waves(c, const [11.2, 14.8, 18.4], 3, 11.4, line);
-    case Glyph.seatCool:
-      // The ventilated seat: the seat, a snowflake over its cushion.
-      _sideSeat(c, line);
-      for (var i = 0; i < 3; i++) {
-        final a = pi / 6 + i * pi / 3;
-        final d = Offset(cos(a), sin(a)) * 4.4;
-        c.drawLine(const Offset(15.2, 7) - d, const Offset(15.2, 7) + d, line);
-      }
-    case Glyph.wheelHeat:
-      // The heated steering wheel: the rim, its hub and three spokes, heat over it.
-      c
-        ..drawCircle(const Offset(12, 15.2), 6.4, line)
-        ..drawCircle(const Offset(12, 15.2), 1.6, fill)
-        ..drawLine(const Offset(5.6, 15.2), const Offset(10.4, 15.2), line)
-        ..drawLine(const Offset(13.6, 15.2), const Offset(18.4, 15.2), line)
-        ..drawLine(const Offset(12, 16.8), const Offset(12, 21.6), line);
-      _waves(c, const [8.4, 12, 15.6], 1.6, 7.4, line);
-    case Glyph.batteryHeat:
-      // The battery warmed for charging: heat rising off the pack.
-      _battery(c, const Rect.fromLTRB(2.6, 13, 18.6, 20.6), line);
-      _waves(c, const [6.8, 10.6, 14.4], 2.6, 10.8, line);
-    case Glyph.regen:
-      // Regenerative braking: energy coming round again, a bolt in a circling arrow.
-      const ctr = Offset(12, 12.4), r = 8.0, from = -0.36 * pi, sweep = 1.62 * pi;
-      c.drawArc(Rect.fromCircle(center: ctr, radius: r), from, sweep, false, line);
-      final end = ctr + Offset(cos(from + sweep), sin(from + sweep)) * r;
-      _head(c, end, from + sweep + pi / 2 + 0.2, line, 3);
-      c.drawPath(
-          Path()
-            ..moveTo(13.2, 6.6)
-            ..lineTo(8.6, 13.4)
-            ..lineTo(11.6, 13.4)
-            ..lineTo(10.8, 18.2)
-            ..lineTo(15.4, 11.4)
-            ..lineTo(12.4, 11.4)
-            ..close(),
-          fill);
-    case Glyph.fogFront || Glyph.fogRear:
-      // The fog lamps (ISO 2575): the lamp, its beams crossed by a wave; the
-      // front's beams dipped and to the left, the rear's level and to the right.
-      final rear = g == Glyph.fogRear;
-      if (rear) {
-        c
-          ..save()
-          ..translate(24, 0)
-          ..scale(-1, 1);
-      }
-      c.drawPath(
-          Path()
-            ..moveTo(14.4, 5.6)
-            ..cubicTo(19.6, 5.6, 21.4, 8.6, 21.4, 12)
-            ..cubicTo(21.4, 15.4, 19.6, 18.4, 14.4, 18.4)
-            ..close(),
-          line);
-      for (final y in const [7.4, 12.0, 16.6]) {
-        c.drawLine(Offset(11.6, y), Offset(3, rear ? y : y + 1.8), line);
-      }
-      c.drawPath(
-          Path()
-            ..moveTo(7.6, 3.8)
-            ..cubicTo(5.2, 7.4, 9.8, 10.4, 7.4, 13.4)
-            ..cubicTo(5.2, 16.4, 9.6, 18, 7.6, 20.6),
-          line);
-      if (rear) c.restore();
-    case Glyph.wiper:
-      // The windscreen (the defrost's) and its two wiper blades.
-      c.drawPath(
-          Path()
-            ..moveTo(2.6, 8.6)
-            ..quadraticBezierTo(12, 2.4, 21.4, 8.6)
-            ..lineTo(18.8, 19)
-            ..quadraticBezierTo(12, 16.4, 5.2, 19)
-            ..close(),
-          line);
-      for (final x in const [8.4, 15.6]) {
-        c
-          ..drawLine(Offset(x, 16.8), Offset(x - 4.6, 7.6), line)
-          ..drawCircle(Offset(x, 16.8), 1.3, fill);
-      }
     case Glyph.hazard:
       // The hazard lights: the double triangle.
       for (final (t, s) in const [(3.0, 1.0), (9.4, 0.48)]) {
@@ -1218,19 +1380,6 @@ void _actionGlyph(Canvas c, Glyph g, Paint line, Paint fill) {
             ..close(),
           line);
       if (g == Glyph.turnRight) c.restore();
-    case Glyph.horn:
-      // The horn (ISO 2575): a trumpet, flaring to the right.
-      c.drawPath(
-          Path()
-            ..moveTo(3, 10)
-            ..lineTo(8.6, 10)
-            ..cubicTo(12.4, 10, 15.6, 7.4, 19.4, 4.2)
-            ..lineTo(19.4, 19.8)
-            ..cubicTo(15.6, 16.6, 12.4, 14, 8.6, 14)
-            ..lineTo(3, 14)
-            ..close(),
-          line);
-      c.drawLine(const Offset(3, 8.4), const Offset(3, 15.6), line);
     case Glyph.gearP || Glyph.gearR || Glyph.gearN || Glyph.gearD:
       // A gear's letter in its box, as the car shows it.
       c.drawRRect(RRect.fromLTRBR(3, 3, 21, 21, const Radius.circular(4.6)), line);
@@ -1255,299 +1404,120 @@ void _actionGlyph(Canvas c, Glyph g, Paint line, Paint fill) {
         c.restore();
       }
       c.drawLine(const Offset(13.4, 8.6), const Offset(10.6, 15.4), line); // "D/P"
-    case Glyph.parkBrake:
-      // The parking brake (ISO 2575): P in a circle, between its brackets.
-      c.drawCircle(const Offset(12, 12), 6.6, line);
-      c
-        ..save()
-        ..translate(12 - 12.6 * 0.62, 12 - 12 * 0.62)
-        ..scale(0.62);
-      _letter(
-          c,
-          'P',
-          Paint()
-            ..color = line.color
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = line.strokeWidth / 0.62
-            ..strokeCap = StrokeCap.round
-            ..strokeJoin = StrokeJoin.round);
-      c.restore();
-      for (final a in const [0.78 * pi, -0.22 * pi]) {
-        c.drawArc(Rect.fromCircle(center: const Offset(12, 12), radius: 9.8), a, 0.44 * pi, false, line);
-      }
-    case Glyph.stopHold || Glyph.stopCreep || Glyph.stopRoll:
-      // The stopping modes: the car, and under it what it does with the brake
-      // let go: held (a stop each side), creeping (a short way), rolling (on).
-      _sideCar(c, line, fill);
-      if (g == Glyph.stopHold) {
-        c
-          ..drawLine(const Offset(6, 19.6), const Offset(18, 19.6), line)
-          ..drawLine(const Offset(6, 17.8), const Offset(6, 21.4), line)
-          ..drawLine(const Offset(18, 17.8), const Offset(18, 21.4), line);
-      } else {
-        final from = g == Glyph.stopCreep ? 9.0 : 3.6, to = g == Glyph.stopCreep ? 15.0 : 20.4;
-        c.drawLine(Offset(from, 19.6), Offset(to, 19.6), line);
-        _head(c, Offset(to, 19.6), 0, line, 2.2);
-      }
-    case Glyph.brakeLights:
-      // The car from behind, its brake lamps lit and flashing.
-      c
-        ..drawPath(
-            Path()
-              ..moveTo(7.2, 8.4)
-              ..lineTo(8.8, 4.8)
-              ..lineTo(15.2, 4.8)
-              ..lineTo(16.8, 8.4),
-            line)
-        ..drawRRect(RRect.fromLTRBR(4.2, 8.4, 19.8, 16.2, const Radius.circular(2.2)), line)
-        ..drawRRect(RRect.fromLTRBR(5.8, 10.4, 9, 12.6, const Radius.circular(0.8)), fill)
-        ..drawRRect(RRect.fromLTRBR(15, 10.4, 18.2, 12.6, const Radius.circular(0.8)), fill)
-        ..drawLine(const Offset(6.4, 16.2), const Offset(6.4, 19), line)
-        ..drawLine(const Offset(17.6, 16.2), const Offset(17.6, 19), line);
-      for (final (dy, dx) in const [(-2.6, -1.4), (0.0, -1.8), (2.6, -1.4)]) {
-        c
-          ..drawLine(Offset(2.4, 11.5 + dy * 0.7), Offset(2.4 + dx, 11.5 + dy * 1.2), line)
-          ..drawLine(Offset(21.6, 11.5 + dy * 0.7), Offset(21.6 - dx, 11.5 + dy * 1.2), line);
-      }
-    case Glyph.ventWindows:
-      // A side window, its glass let down a little.
-      c
-        ..drawPath(
-            Path()
-              ..moveTo(3.4, 19)
-              ..lineTo(3.4, 10.4)
-              ..lineTo(9.2, 4.4)
-              ..lineTo(20.6, 4.4)
-              ..lineTo(20.6, 19)
-              ..close(),
-            line)
-        ..drawLine(const Offset(3.4, 9.8), const Offset(20.6, 9.8), line)
-        ..drawLine(const Offset(12, 12), const Offset(12, 17.2), line);
-      _head(c, const Offset(12, 17.2), pi / 2, line, 2.2);
-    case Glyph.tent:
-      // Camp mode: a tent, its door open.
-      c
-        ..drawPath(
-            Path()
-              ..moveTo(2.4, 20)
-              ..lineTo(12, 4)
-              ..lineTo(21.6, 20)
-              ..close(),
-            line)
-        ..drawPath(
-            Path()
-              ..moveTo(9, 20)
-              ..lineTo(12, 13.4)
-              ..lineTo(15, 20),
-            line);
-    case Glyph.mirrorFold:
-      // The mirror, and the way it folds in against the car.
-      _mirror(c, line);
-      c.drawPath(
-          Path()
-            ..moveTo(8.7, 13.8)
-            ..quadraticBezierTo(8.7, 19.4, 16, 19.4),
-          line);
-      _head(c, const Offset(16, 19.4), 0, line, 2.2);
-    case Glyph.mirrorDim:
-      // The auto-dimming mirror: half its glass shaded.
-      final glass = RRect.fromLTRBR(3, 5, 21, 15, const Radius.circular(4));
-      c
-        ..drawRRect(glass, line)
-        ..drawLine(const Offset(12, 15), const Offset(12, 20), line)
-        ..save()
-        ..clipRRect(glass)
-        ..clipRect(const Rect.fromLTRB(0, 0, 12, 24));
-      final hatch = Paint()
-        ..color = line.color
-        ..strokeWidth = 1.3
-        ..strokeCap = StrokeCap.round;
-      for (var x = -4.0; x < 14; x += 3) {
-        c.drawLine(Offset(x, 16), Offset(x + 10, 4), hatch);
-      }
-      c.restore();
-    case Glyph.cruiseUp || Glyph.cruiseDown:
-      // The cruise gauge, and the set speed going up or down.
-      const k = 0.78;
-      final thin = Paint()
-        ..color = line.color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = line.strokeWidth / k
-        ..strokeCap = StrokeCap.round;
-      c
-        ..save()
-        ..translate(0, 24 * (1 - k))
-        ..scale(k)
-        ..drawArc(Rect.fromCircle(center: const Offset(12, 13.6), radius: 8.8), pi * 5 / 6, pi * 4 / 3, false, thin)
-        ..drawLine(const Offset(12, 13.6), const Offset(16.4, 8.6), thin)
-        ..drawCircle(const Offset(12, 13.6), 1.7, fill)
-        ..restore()
-        ..drawLine(const Offset(16.4, 4.4), const Offset(22, 4.4), line);
-      if (g == Glyph.cruiseUp) c.drawLine(const Offset(19.2, 1.6), const Offset(19.2, 7.2), line);
-    case Glyph.followDistance:
-      // Follow distance: the car from behind on its lane, the gap ahead of it
-      // in bars between the lane's edges.
-      c
-        ..drawPath(
-            Path()
-              ..moveTo(8.2, 16)
-              ..lineTo(9.4, 13.4)
-              ..lineTo(14.6, 13.4)
-              ..lineTo(15.8, 16),
-            line)
-        ..drawRRect(RRect.fromLTRBR(6.2, 16, 17.8, 20, const Radius.circular(1.6)), line)
-        ..drawLine(const Offset(7.8, 20), const Offset(7.8, 21.6), line)
-        ..drawLine(const Offset(16.2, 20), const Offset(16.2, 21.6), line)
-        ..drawLine(const Offset(3.4, 14.2), const Offset(9, 2.6), line)
-        ..drawLine(const Offset(20.6, 14.2), const Offset(15, 2.6), line)
-        ..drawLine(const Offset(7.6, 9.6), const Offset(16.4, 9.6), line)
-        ..drawLine(const Offset(9.6, 5.6), const Offset(14.4, 5.6), line);
-    case Glyph.glovebox:
-      // The glovebox: the dashboard, an air vent at its left, the glovebox's
-      // door at the passenger's side with its latch.
-      c.drawPath(
-          Path()
-            ..moveTo(1.8, 7.4)
-            ..quadraticBezierTo(12, 3.4, 22.2, 7.4)
-            ..lineTo(22.2, 18)
-            ..quadraticBezierTo(12, 15.2, 1.8, 18)
-            ..close(),
-          line);
-      for (final y in const [9.2, 12.0]) {
-        c.drawLine(Offset(4.6, y), Offset(7.8, y), line);
-      }
-      c
-        ..drawRRect(RRect.fromLTRBR(10.4, 8, 19.6, 14.6, const Radius.circular(1.8)), line)
-        ..drawLine(const Offset(13.2, 10.6), const Offset(16.8, 10.6), line);
-    case Glyph.accel:
-      // Acceleration: the car, speed lines streaming off its back.
-      const k = 0.76;
-      c
-        ..save()
-        ..translate(5.6, 3.4)
-        ..scale(k);
-      _sideCar(c, _thin(line, k), fill);
-      c.restore();
-      for (final (y, x0) in const [(9.4, 1.6), (12.2, 2.6), (15.0, 1.6)]) {
-        c.drawLine(Offset(x0, y), Offset(x0 + 3.6, y), line);
-      }
-    case Glyph.climatePower:
-      // The climate on or off: the fan, the power symbol at its corner.
-      const k = 0.74;
-      c
-        ..save()
-        ..translate(0, 24 * (1 - k))
-        ..scale(k);
-      for (var i = 0; i < 4; i++) {
-        c
-          ..drawPath(_blade, fill)
-          ..translate(12, 12)
-          ..rotate(pi / 2)
-          ..translate(-12, -12);
-      }
-      c
-        ..drawCircle(const Offset(12, 12), 1.8, fill)
-        ..restore()
-        ..drawArc(Rect.fromCircle(center: const Offset(18.2, 6), radius: 3.6), -pi / 2 + 0.7, 2 * pi - 1.4, false, line)
-        ..drawLine(const Offset(18.2, 1.6), const Offset(18.2, 5.6), line);
-    case Glyph.seatAdjust:
-      // The seat's position: the seat from the side, forward and back.
-      _sideSeat(c, line);
-      c.drawLine(const Offset(12.4, 4.6), const Offset(21, 4.6), line);
-      _head(c, const Offset(12.4, 4.6), pi, line, 2.2);
-      _head(c, const Offset(21, 4.6), 0, line, 2.2);
-    case Glyph.seatProfile:
-      // A seat profile: the seat from the side, M for its memory.
-      _sideSeat(c, line);
-      c.drawPath(
-          Path()
-            ..moveTo(13.4, 10.8)
-            ..lineTo(13.4, 3.6)
-            ..lineTo(16.6, 7.8)
-            ..lineTo(19.8, 3.6)
-            ..lineTo(19.8, 10.8),
-          line);
-    case Glyph.seatStore:
-      // Storing a seat profile: the seat from the side, M+ for memory store.
-      _sideSeat(c, line);
-      c
-        ..drawPath(
-            Path()
-              ..moveTo(12.2, 10.8)
-              ..lineTo(12.2, 3.6)
-              ..lineTo(14.9, 7.4)
-              ..lineTo(17.6, 3.6)
-              ..lineTo(17.6, 10.8),
-            line)
-        ..drawLine(const Offset(18.8, 7.2), const Offset(22.4, 7.2), line)
-        ..drawLine(const Offset(20.6, 5.4), const Offset(20.6, 9), line);
-    case Glyph.suspension:
-      // Ride and handling: the suspension's coil spring over its wheel.
-      c
-        ..drawLine(const Offset(6.4, 3.4), const Offset(17.6, 3.4), line)
-        ..drawPath(
-            Path()
-              ..moveTo(12, 3.4)
-              ..lineTo(12, 4.8)
-              ..lineTo(7.6, 6.2)
-              ..lineTo(16.4, 8)
-              ..lineTo(7.6, 9.8)
-              ..lineTo(16.4, 11.6)
-              ..lineTo(12, 13)
-              ..lineTo(12, 14.8),
-            line)
-        ..drawCircle(const Offset(12, 18.4), 3.6, line)
-        ..drawCircle(const Offset(12, 18.4), 1, fill);
-    case Glyph.chime:
-      // The pedestrian chime: someone walking, the car's sound reaching them.
-      c
-        ..drawCircle(const Offset(7.6, 4.4), 1.9, fill)
-        ..drawPath(
-            Path()
-              ..moveTo(4, 11.6)
-              ..lineTo(7.4, 8.4)
-              ..lineTo(10.4, 11.4)
-              ..moveTo(7.4, 8.4)
-              ..lineTo(6.6, 14)
-              ..lineTo(3.8, 20.2)
-              ..moveTo(6.6, 14)
-              ..lineTo(9.6, 20.2),
-            line);
-      for (final r in const [3.2, 6.4]) {
-        c.drawArc(Rect.fromCircle(center: const Offset(13.2, 11.6), radius: r), -0.3 * pi, 0.6 * pi, false, line);
-      }
-    case Glyph.massageL || Glyph.massageR:
-      // A seat's massage: the two front seats, the massaged one with its
-      // waves, the other faint.
-      final on = g == Glyph.massageL ? 0 : 1;
-      for (var k = 0; k < 2; k++) {
-        final cx = k == 0 ? 6.4 : 17.6;
-        final p = k == on
-            ? line
-            : (Paint()
-              ..color = line.color.withValues(alpha: line.color.a * 0.4)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = line.strokeWidth
-              ..strokeJoin = StrokeJoin.round);
-        c
-          ..drawRRect(RRect.fromLTRBR(cx - 2, 2.4, cx + 2, 4.8, const Radius.circular(1.2)), p)
-          ..drawRRect(RRect.fromLTRBR(cx - 3.8, 6, cx + 3.8, 15.2, const Radius.circular(2.2)), p)
-          ..drawRRect(RRect.fromLTRBR(cx - 4.4, 16.4, cx + 4.4, 19.8, const Radius.circular(1.6)), p);
-        if (k != on) continue;
-        final wave = Paint()
-          ..color = line.color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4
-          ..strokeCap = StrokeCap.round;
-        for (final y in const [9.2, 12.2]) {
-          c.drawPath(
-              Path()
-                ..moveTo(cx - 2.2, y)
-                ..quadraticBezierTo(cx - 1.1, y - 1.3, cx, y)
-                ..quadraticBezierTo(cx + 1.1, y + 1.3, cx + 2.2, y),
-              wave);
-        }
-      }
     default:
   }
+}
+
+/// One element of an icon drawn from its SVG (svg2dart.py): kind 0 a path (d: M L H V C Q Z, either case), 1 a
+/// circle (cx cy r), 2 a rect (x y w h rx), 3 a line (x1 y1 x2 y2), 4 a polyline, 5 a polygon (points), 6 an ellipse
+/// (cx cy rx ry); filled and/or stroked (sw wide), each at its opacity.
+class SvgEl {
+  const SvgEl(this.kind, this.n, {this.d, this.fill = false, this.stroke = true, this.sw = 1.9, this.fo = 1, this.so = 1, this.eo = false});
+  final int kind;
+  final List<double> n;
+  final String? d;
+  final bool fill, stroke, eo; // eo: fill-rule evenodd
+  final double sw, fo, so;
+}
+
+/// [d] (the style guide's subset of SVG path data) as a Path.
+Path _svgPath(String d, bool evenOdd) => _svgPaths['$evenOdd$d'] ??= _parseSvgPath(d)..fillType = evenOdd ? PathFillType.evenOdd : PathFillType.nonZero;
+final _svgPaths = <String, Path>{}; // (each drawing parsed once)
+final _svgTok = RegExp(r'[MmLlHhVvCcQqZz]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?'), _svgCmd = RegExp(r'^[A-Za-z]$');
+
+Path _parseSvgPath(String d) {
+  final p = Path();
+  final tok = _svgTok.allMatches(d).map((m) => m[0]!).toList();
+  var i = 0, cmd = 'M';
+  var x = 0.0, y = 0.0, sx = 0.0, sy = 0.0;
+  bool isCmd(String t) => _svgCmd.hasMatch(t);
+  double next() => double.parse(tok[i++]);
+  while (i < tok.length) {
+    if (isCmd(tok[i])) cmd = tok[i++];
+    final rel = cmd == cmd.toLowerCase();
+    switch (cmd.toUpperCase()) {
+      case 'M':
+        x = (rel ? x : 0) + next();
+        y = (rel ? y : 0) + next();
+        p.moveTo(x, y);
+        sx = x;
+        sy = y;
+        cmd = rel ? 'l' : 'L'; // (pairs after a move are lines)
+      case 'L':
+        x = (rel ? x : 0) + next();
+        y = (rel ? y : 0) + next();
+        p.lineTo(x, y);
+      case 'H':
+        x = (rel ? x : 0) + next();
+        p.lineTo(x, y);
+      case 'V':
+        y = (rel ? y : 0) + next();
+        p.lineTo(x, y);
+      case 'C':
+        final ox = rel ? x : 0.0, oy = rel ? y : 0.0;
+        final c1x = ox + next(), c1y = oy + next(), c2x = ox + next(), c2y = oy + next();
+        x = ox + next();
+        y = oy + next();
+        p.cubicTo(c1x, c1y, c2x, c2y, x, y);
+      case 'Q':
+        final ox = rel ? x : 0.0, oy = rel ? y : 0.0;
+        final cx = ox + next(), cy = oy + next();
+        x = ox + next();
+        y = oy + next();
+        p.quadraticBezierTo(cx, cy, x, y);
+      case 'Z':
+        p.close();
+        x = sx;
+        y = sy;
+        if (i < tok.length && !isCmd(tok[i])) throw FormatException('a number after Z', d); // (it would spin here)
+      default:
+        i++; // (not in the subset: svg2dart refuses it)
+    }
+  }
+  return p;
+}
+
+class _SvgPainter extends CustomPainter {
+  _SvgPainter(this.els, this.color);
+  final List<SvgEl> els;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 24);
+    for (final e in els) {
+      final n = e.n;
+      final path = switch (e.kind) {
+        0 => _svgPath(e.d ?? '', e.eo),
+        1 => Path()..addOval(Rect.fromCircle(center: Offset(n[0], n[1]), radius: n[2])),
+        2 => Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(n[0], n[1], n[2], n[3]), Radius.circular(n[4]))),
+        3 => Path()
+          ..moveTo(n[0], n[1])
+          ..lineTo(n[2], n[3]),
+        6 => Path()..addOval(Rect.fromCenter(center: Offset(n[0], n[1]), width: 2 * n[2], height: 2 * n[3])),
+        _ => () {
+            final p = Path()..moveTo(n[0], n[1]);
+            for (var k = 2; k + 1 < n.length; k += 2) {
+              p.lineTo(n[k], n[k + 1]);
+            }
+            if (e.kind == 5) p.close();
+            return p;
+          }(),
+      };
+      if (e.fill) canvas.drawPath(path, Paint()..color = color.withValues(alpha: color.a * e.fo));
+      if (e.stroke) {
+        canvas.drawPath(
+            path,
+            Paint()
+              ..color = color.withValues(alpha: color.a * e.so)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = e.sw
+              ..strokeCap = StrokeCap.round
+              ..strokeJoin = StrokeJoin.round);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SvgPainter old) => old.els != els || old.color != color;
 }

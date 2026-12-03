@@ -150,7 +150,7 @@ class _CarPanelState extends State<CarPanel> {
             disabledForegroundColor: Colors.white,
             side: const BorderSide(color: Colors.white70),
           ),
-          // Its icon first (glyphs.dart kActionIcons, the screens' alike); a
+          // Its icon first (glyphs.dart ActionIcon, the screens' alike); a
           // choice to make: the menu's arrow after the name.
           icon: ActionIcon(a.icon, size: 18),
           label: a.options.length > 1

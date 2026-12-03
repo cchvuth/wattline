@@ -1368,23 +1368,9 @@ class _Actions extends StatelessWidget {
                   border: Border.all(color: Colors.white70),
                 ),
                 // Its icon alone, as the own buttons' glyphs (its name is the
-                // tooltip's and the car panel's: in a chip it never fit); its
-                // tag under it where others share the icon (a side, a level),
-                // as the massage chips' L / R.
-                child: a.tag.isEmpty
-                    ? ActionIcon(a.icon, size: 24, color: Colors.white)
-                    : Column(mainAxisSize: MainAxisSize.min, children: [
-                        ActionIcon(a.icon, size: 22, color: Colors.white),
-                        SizedBox(
-                          width: 40,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(a.tag,
-                                textScaler: TextScaler.noScaling, // (the chip's size is fixed: 22 dp icon over it)
-                                style: const TextStyle(fontSize: 11, height: 1.1, color: Colors.white)),
-                          ),
-                        ),
-                      ]),
+                // tooltip's and the car panel's: in a chip it never fit); each
+                // action's its own.
+                child: ActionIcon(a.icon, size: 24, color: Colors.white),
               ),
             )),
           ),
