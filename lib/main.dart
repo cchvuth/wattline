@@ -157,6 +157,8 @@ class _DashPageState extends State<DashPage> {
   // and the trips it counts, kept in the settings.
   bool _grid = false;
   int _gridBg = 5;
+  // The grid's page (1-8, 0 none) as the car starts driving, parks, charges.
+  final _gridAuto = [1, 2, 3];
   String _gridLayout = '';
   final _trips = Trips();
   Timer? _tripTimer;
@@ -174,6 +176,16 @@ class _DashPageState extends State<DashPage> {
     setState(() {
       _grid = prefs.getInt('gridMode') == 2;
       _gridBg = (prefs.getInt('gridBg') ?? _gridBg).clamp(0, 30);
+      // A layout of its own saved before the page automation was offered: off
+      // (its pages are not the default set's); set in Settings.
+      final own = (prefs.getString('grid') ?? '').isNotEmpty && !prefs.containsKey('gridAutoDrive') &&
+          !prefs.containsKey('gridAutoPark') && !prefs.containsKey('gridAutoCharge');
+      for (final (k, key) in const [(0, 'gridAutoDrive'), (1, 'gridAutoPark'), (2, 'gridAutoCharge')]) {
+        _gridAuto[k] = own ? 0 : (prefs.getInt(key) ?? _gridAuto[k]).clamp(0, 8);
+        // Kept from the first start on, whatever it is: a layout made later is
+        // never taken for one from before the automation.
+        if (!prefs.containsKey(key)) prefs.setInt(key, _gridAuto[k]);
+      }
       _gridLayout = prefs.getString('grid') ?? '';
       _trips.load(prefs.getString('trip') ?? '');
       _tripsLoaded = true;
@@ -319,6 +331,7 @@ class _DashPageState extends State<DashPage> {
     // its WiFi off: no dial starts mid-try, at start, back in front or on a
     // retry ([_btWaitsFor]).
     _bt.waitFor = _btWaitsFor;
+    _bt.wifiFirst = () => _wifiFirst;
     // First launch: which car, then how to set up both links, before either
     // starts, so the phone's permission prompts come after the page that
     // says what they are for.
@@ -1245,6 +1258,15 @@ class _DashPageState extends State<DashPage> {
                   // The Bluetooth grid: when it stands in for the dash, and its cards.
                   choice('Widget background', "How light the widgets' cards are over the black", _gridBg,
                       [for (final p in const [0, 5, 10, 15, 20, 30]) (p, '$p %')], (v) => _gridBg = v, redraw, key: 'gridBg'),
+                  // The grid's page by what the car is doing, turned to as it
+                  // starts (left to you in between).
+                  for (final (k, key, label, about) in const [
+                    (0, 'gridAutoDrive', 'Grid page when driving', 'Turned to as you shift into D, R or N'),
+                    (1, 'gridAutoPark', 'Grid page when parked', 'Turned to as you shift into P'),
+                    (2, 'gridAutoCharge', 'Grid page when charging', 'Turned to once energy flows into the battery, parked'),
+                  ])
+                    choice(label, about, _gridAuto[k], [(0, 'Off'), for (var p = 1; p <= 8; p++) (p, 'Page $p')],
+                        (v) => _gridAuto[k] = v, redraw, key: key),
                 ],
               // The tuning few need.
               _ => [
@@ -1543,6 +1565,7 @@ class _DashPageState extends State<DashPage> {
                   layout: _gridLayout,
                   onLayout: _setGridLayout,
                   bg: _gridBg,
+                  auto: _gridAuto,
                   trips: _trips,
                   onTripSave: _saveTrips,
                   press: _press,

@@ -11,6 +11,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tesla_dash/commander.dart' show BtLink, Commander, Press;
+import 'package:tesla_dash/glyphs.dart' show ActionIcon;
 import 'package:tesla_dash/grid.dart';
 import 'package:tesla_dash/grid_view.dart';
 import 'dart:async';
@@ -73,6 +74,18 @@ const _lit = 'act:1x1:Open|Trunk;act:1x1:Open|Frunk;act:1x1:Heated Seats|Toggle 
     'act:2x2:Autopilot|Follow Distance;act:2x2:Seat Massage|Left Seat Massage;act:1x1:Open|Glovebox;'
     'act:2x1:Climate Control|Recirculation On;act:1x1:Gear Shift|Set to D;act:1x1:Headlights|Low Beam';
 
+/// A layout of its own for the edit tests (the speedometer first, Lock on the
+/// first of two pages): what they drag and resize, whatever the default set.
+const _editSet = // the default set before its pages by what the car is doing
+    'speed:2x2;power:2x2;battery:2x2;clock:1x1;links:1x1;combo:2x1:outside,cabin,lv_v;nav:4x1;media:4x1;'
+    'trip:2x1:0;warn:2x1;act:1x1:Lock / Unlock|Lock;act:1x1:Open|Trunk;act:1x1:Open|Frunk;'
+    'act:1x1:Open|Glovebox;|;tyres:2x2;battery:4x2;stat:2x1:range;stat:2x1:pack_left;'
+    'act:2x2:Autopilot|Follow Distance;act:1x1:Heated Seats|Toggle FL;act:1x1:Heated Seats|Toggle FR;'
+    'act:1x1:Climate Control|Steering Wheel Heater;act:1x1:Climate Control|Defog/Defrost;'
+    'act:1x1:Climate Control|Recirculation Toggle;act:1x1:Climate Control|AC Toggle;'
+    'act:1x1:Mirrors|Fold mirrors;act:1x1:Charging|Charge Port;act:1x1:Accessibility|Hazard Lights;'
+    'act:1x1:Seat Cooling|Toggle FL;act:1x1:Seat Cooling|Toggle FR;act:1x1:Climate Control|Vent Windows';
+
 void main() {
   tearDown(() => TestWidgetsFlutterBinding.instance.platformDispatcher.implicitView!.reset());
 
@@ -105,18 +118,22 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('grid: the default set on Bluetooth alone, two pages', (t) async {
+  testWidgets('grid: the default set on Bluetooth alone, its pages by what the car is doing', (t) async {
     final o = Panda()..fromBt(_driving());
     final key = await show(t, {'gridMode': 2}, o, _bt());
     expect(find.byType(PageView), findsOneWidget); // the grid in the dash's place
     expect(find.text('POWER'), findsOneWidget);
-    expect(find.text('Eiffel Tower, Paris'), findsOneWidget);
-    expect(find.text('Long Way Home'), findsOneWidget);
+    expect(_icon('high'), findsOneWidget); // page 1: driving
     await shot(t, key, 'default');
     await nextPage(t);
-    expect(find.text('Follow Distance'), findsOneWidget);
-    expect(find.text('RANGE'), findsOneWidget);
+    expect(_icon('trunk'), findsOneWidget); // page 2: parked
     await shot(t, key, 'default-2');
+    await nextPage(t);
+    expect(find.text('BATTERY HEATING'), findsOneWidget); // page 3: charging
+    await shot(t, key, 'default-3');
+    await nextPage(t);
+    expect(_icon('massage_l'), findsOneWidget); // page 4: comfort
+    await shot(t, key, 'default-4');
     await t.pumpWidget(const SizedBox());
   });
 
@@ -216,9 +233,10 @@ void main() {
                     })))));
     Finder spinner() => find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == '_SpinPainter');
     expect(spinner(), findsNothing); // nothing turning at rest
-    expect(find.text('BODY'), findsWidgets); // "Open" as the grid says it
-    expect(find.text('LOCKS'), findsOneWidget);
-    await t.tap(find.text('Frunk'));
+    expect(_icon('trunk'), findsWidgets); // its icon alone on each button
+    expect(_icon('lock'), findsOneWidget);
+    expect(find.text('Frunk'), findsNothing);
+    await t.tap(_icon('frunk'));
     await t.pump();
     expect(pressed?.id, 2);
     expect(spinner(), findsOneWidget);
@@ -232,7 +250,7 @@ void main() {
 
   testWidgets('grid: the edit mode, a widget menu, the catalogue, a drag', (t) async {
     final o = Panda()..fromBt({..._driving(), 61: 0, 66: 1}); // parked
-    final key = await show(t, {'gridMode': 2}, o, _bt());
+    final key = await show(t, {'gridMode': 2, 'grid': _editSet}, o, _bt());
     // Moving: no edit mode.
     o.fromBt({61: 40, 66: 4});
     await t.pump();
@@ -323,7 +341,7 @@ void main() {
 
   testWidgets('grid: Undo brings back the layout from before the last change, once', (t) async {
     final o = Panda()..fromBt({..._driving(), 61: 0, 66: 1});
-    final key = await show(t, {'gridMode': 2}, o, _bt());
+    final key = await show(t, {'gridMode': 2, 'grid': _editSet}, o, _bt());
     await t.longPressAt(const Offset(60, 60));
     await t.pumpAndSettle();
     await shot(t, key, 'undo-dim'); // nothing to undo yet: Undo dim
@@ -335,11 +353,29 @@ void main() {
     expect(prefs.getString('grid'), startsWith('speed:4x2@0,0;'));
     await t.tap(find.text('Undo'));
     await t.pumpAndSettle();
-    expect(prefs.getString('grid'), ''); // the default set, as it was
+    expect(prefs.getString('grid'), _editSet); // the layout as it was
     expect(find.text('Speedometer'), findsNothing);
     await t.tap(find.text('Undo')); // once: nothing more
     await t.pumpAndSettle();
-    expect(prefs.getString('grid'), '');
+    expect(prefs.getString('grid'), _editSet);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('grid: the edit mode\'s remove button takes a widget away at once; Undo brings it back', (t) async {
+    final o = Panda()..fromBt({..._driving(), 61: 0, 66: 1}); // parked
+    final key = await show(t, {'gridMode': 2, 'grid': _editSet}, o, _bt());
+    await t.longPressAt(const Offset(60, 60));
+    await t.pumpAndSettle();
+    expect(find.byIcon(Icons.close), findsWidgets); // one at each card's top-right corner
+    await shot(t, key, 'remove-edit');
+    await t.tap(find.byIcon(Icons.close).first); // the speedometer's (the first card)
+    await t.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('grid'), isNot(contains('speed:')));
+    expect(prefs.getString('grid'), contains('power:'));
+    await t.tap(find.text('Undo'));
+    await t.pumpAndSettle();
+    expect(prefs.getString('grid'), _editSet);
     await t.pumpWidget(const SizedBox());
   });
 
@@ -378,7 +414,7 @@ void main() {
 
   testWidgets('grid: the corner handle resizes; a card held at the edge turns the page', (t) async {
     final o = Panda()..fromBt({..._driving(), 61: 0, 66: 1});
-    final key = await show(t, {'gridMode': 2}, o, _bt());
+    final key = await show(t, {'gridMode': 2, 'grid': _editSet}, o, _bt());
     await t.longPressAt(const Offset(60, 60));
     await t.pumpAndSettle();
     await shot(t, key, 'handles');
@@ -396,7 +432,7 @@ void main() {
     expect(prefs.getString('grid'), startsWith('speed:4x2@0,0;'));
     await t.tap(find.text('Undo'));
     await t.pumpAndSettle();
-    expect(prefs.getString('grid'), '');
+    expect(prefs.getString('grid'), _editSet);
     // A tap on a handle is still the widget's menu.
     await t.tapAt(const Offset(195, 152));
     await t.pumpAndSettle();
@@ -478,3 +514,6 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 }
+
+/// A grid button by its icon (kActionIcons' key).
+Finder _icon(String key) => find.byWidgetPredicate((w) => w is ActionIcon && w.icon == key);

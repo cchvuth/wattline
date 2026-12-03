@@ -1246,20 +1246,6 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter old) => old.left != left || old.color != color;
 }
 
-/// S3XY functions, pressed over Bluetooth. Lit from the state the bus already
-/// reports over WiFi; dim while they cannot be pressed. Half down each side
-/// of the screen ([right] the right-hand one), each door on its own side.
-/// [t] on two lines at the space nearest its middle (one line without a
-/// space).
-String _twoLines(String t) {
-  final mid = t.length / 2;
-  int? at;
-  for (var i = 0; i < t.length; i++) {
-    if (t[i] == ' ' && (at == null || (i - mid).abs() < (at - mid).abs())) at = i;
-  }
-  return at == null ? t : '${t.substring(0, at)}\n${t.substring(at + 1)}';
-}
-
 class _Actions extends StatelessWidget {
   const _Actions({required this.obd, required this.bt, required this.onTap, this.right = false});
 
@@ -1362,8 +1348,8 @@ class _Actions extends StatelessWidget {
       return chip(modes.first.$1, Glyph.massage, label, on != null, menu: modes, on: on, note: side);
     }
 
-    // A car panel action put in a slot's place (homeSlots): its name in the
-    // chip, two lines at most; a tap presses it as the car panel's Execute
+    // A car panel action put in a slot's place (homeSlots): its icon in the
+    // chip; a tap presses it as the car panel's Execute
     // does (its choice first, a risky one asked).
     Widget custom(CarAction a) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
@@ -1381,14 +1367,24 @@ class _Actions extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: Colors.white70),
                 ),
-                // Two lines at most, broken at the space nearest the middle,
-                // never inside a word: a line too wide shrinks to fit.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(_twoLines(a.name),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 10, height: 1.1, color: Colors.white)),
-                ),
+                // Its icon alone, as the own buttons' glyphs (its name is the
+                // tooltip's and the car panel's: in a chip it never fit); its
+                // tag under it where others share the icon (a side, a level),
+                // as the massage chips' L / R.
+                child: a.tag.isEmpty
+                    ? ActionIcon(a.icon, size: 24, color: Colors.white)
+                    : Column(mainAxisSize: MainAxisSize.min, children: [
+                        ActionIcon(a.icon, size: 22, color: Colors.white),
+                        SizedBox(
+                          width: 40,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(a.tag,
+                                textScaler: TextScaler.noScaling, // (the chip's size is fixed: 22 dp icon over it)
+                                style: const TextStyle(fontSize: 11, height: 1.1, color: Colors.white)),
+                          ),
+                        ),
+                      ]),
               ),
             )),
           ),

@@ -279,6 +279,9 @@ class Commander extends ChangeNotifier {
   /// the dash's call on whose turn it is, WiFi's or this link's (see
   /// [_attemptConnect]).
   String? Function()? waitFor;
+  /// "Bluetooth waits for the WiFi stream" on: a failed dial is tried again
+  /// within 3 s, not eased off to 30 s.
+  bool Function()? wifiFirst;
 
   Future<void> _attemptConnect() async {
     final gen = ++_gen;
@@ -896,7 +899,9 @@ class Commander extends ChangeNotifier {
     // Quick after a dropout, then easing off while the car sleeps; [kick]
     // cuts any wait short.
     const delays = [2, 5, 10, 20, 30];
-    final secs = delays[min(_attempt, delays.length - 1)];
+    var secs = delays[min(_attempt, delays.length - 1)];
+    // (not while the S3XY app holds it: knocking every 3 s gains nothing)
+    if ((wifiFirst?.call() ?? false) && l != BtLink.held) secs = min(secs, 3);
     _attempt++;
     _set(l, '$why — retrying in ${secs}s', DateTime.now().add(Duration(seconds: secs)));
     _retry = Timer(Duration(seconds: secs), _attemptConnect);

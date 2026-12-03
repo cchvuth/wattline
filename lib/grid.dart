@@ -33,10 +33,10 @@ enum GwType {
   bool get statArgs => this == stat || this == combo;
 }
 
-const kGridMax = 48, kGridPages = 8, kGridRows = 4;
+const kGridMax = 160, kGridPages = 8, kGridRows = 4;
 
 /// The screens' settings line for the layout: a longer text is not kept.
-const kGridTextMax = 1600;
+const kGridTextMax = 6000;
 
 /// One widget: its type, its size (an index into [GwType.sizes]), what it
 /// shows (a stat, a car action ([kCarActions]), three stats, a trip period;
@@ -167,37 +167,106 @@ String gridText(List<GridItem> list) {
   return s.length >= kGridTextMax ? '' : s;
 }
 
-/// The sets a fresh grid starts with, by width, every cell of each page
-/// filled: the screens' (theirs with a projection button, which the phone
-/// leaves out). The phone's 8 columns take [kGridNarrow].
+/// The sets a fresh grid starts with, by width (the screens' alike), four
+/// pages by what the car is doing: 1 driving (the full layout's shape), 2
+/// parked, 3 charging, 4 comfort; every cell of each page filled. The
+/// phone's 8 columns take [kGridNarrow].
 const kGridWide = // 14 columns
-    'speed:2x2;power:2x2;battery:2x2;nav:4x1;media:4x1;combo:2x1:outside,cabin,lv_v;trip:2x1:0;clock:1x1;links:1x1;'
-    'proj:2x1;tyres:2x2;stat:2x1:range;stat:2x1:pack_left;warn:2x1;act:1x1:Lock / Unlock|Lock;act:1x1:Open|Trunk;'
-    'act:1x1:Open|Frunk;act:1x1:Open|Glovebox;act:1x1:Climate Control|Recirculation Toggle;'
-    'act:1x1:Climate Control|Defog/Defrost;stat:2x1:cell_tmin;stat:2x1:degradation;act:1x1:Heated Seats|Toggle FL;'
-    'act:1x1:Heated Seats|Toggle FR;act:1x1:Climate Control|Steering Wheel Heater;act:1x1:Climate Control|AC Toggle;'
-    'act:1x1:Mirrors|Fold mirrors;act:1x1:Charging|Charge Port;stat:2x1:regen_level;|;'
-    'battery:4x2;power:4x2;speed:4x2;act:2x2:Autopilot|Follow Distance;trip:4x2:1;nav:4x2;media:4x2;'
-    'act:2x2:Seat Massage|Left Seat Massage';
+    'act:1x1@0,0:Headlights|High Beam;act:1x1@0,1:Headlights|Fog Lights (beta);'
+    'act:1x1@0,2:Wipers|Single Wipe;act:1x1@0,3:Accessibility|Hazard Lights;'
+    'act:1x1@1,0:Heated Seats|Toggle FL;act:1x1@1,1:Climate Control|Steering Wheel Heater;links:1x1@1,2;'
+    'clock:1x1@1,3;nav:2x1@2,0;media:2x1@2,1;tyres:2x2@2,2;speed:4x4@4,0;power:2x2@8,0;battery:2x2@8,2;'
+    'act:2x2@10,0:Autopilot|Follow Distance;warn:2x1@10,2;combo:2x1@10,3:outside,cabin,lv_v;'
+    'act:1x1@12,0:Climate Control|Recirculation Toggle;act:1x1@12,1:Climate Control|Defog/Defrost;'
+    'act:1x1@12,2:Climate Control|AC Toggle;proj:1x1@12,3;act:1x1@13,0:Heated Seats|Toggle FR;'
+    'act:1x1@13,1:Climate Control|Fan speed +;act:1x1@13,2:Climate Control|Fan speed -;'
+    'act:1x1@13,3:Accessibility|Voice Command;|;act:1x1@0,0:Open|Trunk;act:1x1@0,1:Open|Front Left Door;'
+    'act:1x1@0,2:Open|Rear Left Door;act:1x1@0,3:Mirrors|Fold mirrors;act:1x1@1,0:Lock / Unlock|Lock;'
+    'act:1x1@1,1:Lock / Unlock|Unlock;act:1x1@1,2:Climate Control|Vent Windows;act:1x1@1,3:Open|Glovebox;'
+    'tyres:2x2@2,0;combo:2x2@2,2:outside,cabin,lv_v;battery:4x4@4,0;stat:2x1@8,0:range;'
+    'stat:2x1@8,1:pack_left;trip:2x2@8,2:0;act:1x1@10,0:Climate Control|Keep Climate On;'
+    'act:1x1@10,1:Climate Control|Camp Mode;act:1x1@10,2:Others|Interior Lights;'
+    'act:1x1@10,3:Seat Massage|Left Seat Massage;act:1x1@11,0:Climate Control|Dog Mode;'
+    'act:1x1@11,1:Climate Control|Bioweapon Defence;act:1x1@11,2:Charging|Charge Port;'
+    'act:1x1@11,3:Seat Massage|Right Seat Massage;act:1x1@12,0:Heated Seats|Toggle FL;'
+    'act:1x1@12,1:Heated Seats|Toggle FR;act:1x1@12,2:Climate Control|Steering Wheel Heater;'
+    'act:1x1@12,3:Climate Control|Climate System ON/OFF;act:1x1@13,0:Open|Frunk;'
+    'act:1x1@13,1:Open|Front Right Door;act:1x1@13,2:Open|Rear Right Door;'
+    'act:1x1@13,3:Accessibility|Short Honk;|;clock:1x1@0,0;links:1x1@1,0;act:1x1@0,1:Charging|Charge Port;'
+    'act:1x1@1,1:Charging|Battery Precondition (beta);stat:2x1@0,2:heating;stat:2x1@0,3:inlet_batt;'
+    'stat:2x1@2,0:pack_left;stat:2x1@2,1:range;stat:2x1@2,2:cell_tmin;stat:2x1@2,3:cell_tmax;battery:4x4@4,0;'
+    'stat:2x1@8,0:power;stat:2x1@8,1:buffer;stat:2x1@8,2:pack_v;stat:2x1@8,3:pack_a;stat:2x1@10,0:imbalance;'
+    'stat:2x1@10,1:degradation;trip:2x2@10,2:1;stat:2x1@12,0:ac_total;stat:2x1@12,1:dc_total;'
+    'stat:2x1@12,2:regen_total;stat:2x1@12,3:used_total;|;act:2x2@0,0:Seat Massage|Left Seat Massage;'
+    'act:2x2@0,2:Seat Adjustment|Left Seat Profile;stat:2x1@2,0:cabin;stat:2x1@2,1:outside;stat:2x1@2,2:fan;'
+    'stat:2x1@2,3:hvac;act:1x1@4,0:Heated Seats|Toggle FL;act:1x1@4,1:Heated Seats|Toggle RL;'
+    'act:1x1@4,2:Heated Seats|Toggle RC;act:1x1@4,3:Heated Seats|All Heaters OFF;'
+    'act:1x1@5,0:Heated Seats|Toggle FR;act:1x1@5,1:Heated Seats|Toggle RR;'
+    'act:1x1@5,2:Heated Seats|Toggle All Rear;act:1x1@5,3:Climate Control|Steering Wheel Heater;'
+    'act:1x1@6,0:Seat Cooling|Toggle FL;act:1x1@6,1:Climate Control|AC Toggle;'
+    'act:1x1@6,2:Climate Control|Defog/Defrost;act:1x1@6,3:Climate Control|Fan speed -;'
+    'act:1x1@7,0:Seat Cooling|Toggle FR;act:1x1@7,1:Climate Control|Recirculation Toggle;'
+    'act:1x1@7,2:Climate Control|Fan speed +;act:1x1@7,3:Climate Control|Rear Fan;'
+    'act:1x1@8,0:Climate Control|Keep Climate On;act:1x1@8,1:Climate Control|Camp Mode;'
+    'act:1x1@8,2:Climate Control|Vent Windows;act:1x1@8,3:Climate Control|Left Air Vent Toggle;'
+    'act:1x1@9,0:Climate Control|Dog Mode;act:1x1@9,1:Climate Control|Bioweapon Defence;'
+    'act:1x1@9,2:Climate Control|Climate System ON/OFF;act:1x1@9,3:Climate Control|Right Air Vent Toggle;'
+    'act:2x2@10,0:Seat Massage|Right Seat Massage;act:2x2@10,2:Seat Adjustment|Right Seat Profile;'
+    'act:1x1@12,0:Others|Interior Lights;act:1x1@13,0:Others|Light Strip Brightness;media:2x1@12,1;'
+    'act:1x1@12,2:Media|Volume Down;act:1x1@13,2:Media|Volume Up;act:1x1@12,3:Media|Play/Pause/Mute;'
+    'act:1x1@13,3:Media|Next song';
 const kGridMid = // 10 columns
-    'speed:2x2;power:2x2;battery:2x2;nav:4x1;media:4x1;tyres:2x2;trip:2x2:0;combo:2x2:outside,cabin,lv_v;clock:1x1;'
-    'links:1x1;proj:2x1;warn:2x1;act:1x1:Lock / Unlock|Lock;act:1x1:Open|Trunk;|;'
-    'battery:4x2;power:4x2;stat:2x1:range;stat:2x1:pack_left;act:2x2:Autopilot|Follow Distance;act:1x1:Open|Frunk;'
-    'act:1x1:Open|Glovebox;act:1x1:Heated Seats|Toggle FL;act:1x1:Heated Seats|Toggle FR;'
-    'act:1x1:Climate Control|Steering Wheel Heater;act:1x1:Climate Control|Defog/Defrost;'
-    'act:1x1:Climate Control|Recirculation Toggle;act:1x1:Climate Control|AC Toggle;act:1x1:Mirrors|Fold mirrors;'
-    'act:1x1:Charging|Charge Port;act:1x1:Accessibility|Hazard Lights;act:1x1:Seat Cooling|Toggle FL;'
-    'act:1x1:Seat Cooling|Toggle FR;act:1x1:Climate Control|Fan speed +;act:1x1:Climate Control|Fan speed -;'
-    'act:1x1:Climate Control|Vent Windows';
+    'act:1x1@0,0:Headlights|High Beam;act:1x1@0,1:Headlights|Fog Lights (beta);'
+    'act:1x1@0,2:Wipers|Single Wipe;act:1x1@0,3:Accessibility|Hazard Lights;nav:2x1@1,0;media:2x1@1,1;'
+    'act:2x2@1,2:Autopilot|Follow Distance;speed:4x4@3,0;power:2x2@7,0;battery:2x2@7,2;'
+    'act:1x1@9,0:Climate Control|Recirculation Toggle;act:1x1@9,1:Climate Control|Defog/Defrost;'
+    'act:1x1@9,2:Climate Control|AC Toggle;act:1x1@9,3:Heated Seats|Toggle FL;|;act:1x1@0,0:Open|Trunk;'
+    'act:1x1@0,1:Open|Front Left Door;act:1x1@0,2:Open|Rear Left Door;act:1x1@0,3:Mirrors|Fold mirrors;'
+    'tyres:2x2@1,0;combo:2x2@1,2:outside,cabin,lv_v;battery:4x4@3,0;act:1x1@7,0:Lock / Unlock|Lock;'
+    'act:1x1@7,1:Lock / Unlock|Unlock;act:1x1@7,2:Climate Control|Vent Windows;act:1x1@7,3:Open|Glovebox;'
+    'act:1x1@8,0:Climate Control|Keep Climate On;act:1x1@8,1:Climate Control|Dog Mode;'
+    'act:1x1@8,2:Climate Control|Camp Mode;act:1x1@8,3:Charging|Charge Port;act:1x1@9,0:Open|Frunk;'
+    'act:1x1@9,1:Open|Front Right Door;act:1x1@9,2:Open|Rear Right Door;links:1x1@9,3;|;clock:1x1@0,0;'
+    'links:1x1@1,0;act:1x1@0,1:Charging|Charge Port;act:1x1@1,1:Charging|Battery Precondition (beta);'
+    'stat:2x1@0,2:heating;stat:2x1@0,3:inlet_batt;battery:4x4@2,0;stat:2x1@6,0:power;stat:2x1@6,1:buffer;'
+    'stat:2x1@6,2:pack_left;stat:2x1@6,3:range;stat:2x1@8,0:cell_tmin;stat:2x1@8,1:cell_tmax;'
+    'stat:2x1@8,2:imbalance;stat:2x1@8,3:degradation;|;act:2x2@0,0:Seat Massage|Left Seat Massage;'
+    'act:2x2@0,2:Seat Massage|Right Seat Massage;act:1x1@2,0:Heated Seats|Toggle FL;'
+    'act:1x1@2,1:Heated Seats|Toggle RL;act:1x1@2,2:Climate Control|Steering Wheel Heater;'
+    'act:1x1@2,3:Seat Cooling|Toggle FL;act:1x1@3,0:Heated Seats|Toggle FR;'
+    'act:1x1@3,1:Heated Seats|Toggle RR;act:1x1@3,2:Heated Seats|All Heaters OFF;'
+    'act:1x1@3,3:Seat Cooling|Toggle FR;act:1x1@4,0:Climate Control|AC Toggle;'
+    'act:1x1@4,1:Climate Control|Defog/Defrost;act:1x1@4,2:Climate Control|Fan speed +;'
+    'act:1x1@4,3:Climate Control|Bioweapon Defence;act:1x1@5,0:Climate Control|Recirculation Toggle;'
+    'act:1x1@5,1:Climate Control|Climate System ON/OFF;act:1x1@5,2:Climate Control|Fan speed -;'
+    'act:1x1@5,3:Others|Interior Lights;stat:2x1@6,0:cabin;stat:2x1@6,1:outside;media:2x1@6,2;'
+    'act:1x1@6,3:Media|Play/Pause/Mute;act:1x1@7,3:Media|Next song;'
+    'act:2x2@8,0:Seat Adjustment|Left Seat Profile;act:2x2@8,2:Seat Adjustment|Right Seat Profile';
 const kGridNarrow = // 8 columns (the phone's)
-    'speed:2x2;power:2x2;battery:2x2;clock:1x1;links:1x1;combo:2x1:outside,cabin,lv_v;nav:4x1;media:4x1;trip:2x1:0;'
-    'warn:2x1;act:1x1:Lock / Unlock|Lock;act:1x1:Open|Trunk;act:1x1:Open|Frunk;act:1x1:Open|Glovebox;|;'
-    'tyres:2x2;battery:4x2;stat:2x1:range;stat:2x1:pack_left;act:2x2:Autopilot|Follow Distance;'
-    'act:1x1:Heated Seats|Toggle FL;act:1x1:Heated Seats|Toggle FR;act:1x1:Climate Control|Steering Wheel Heater;'
-    'act:1x1:Climate Control|Defog/Defrost;act:1x1:Climate Control|Recirculation Toggle;'
-    'act:1x1:Climate Control|AC Toggle;act:1x1:Mirrors|Fold mirrors;act:1x1:Charging|Charge Port;'
-    'act:1x1:Accessibility|Hazard Lights;act:1x1:Seat Cooling|Toggle FL;act:1x1:Seat Cooling|Toggle FR;'
-    'act:1x1:Climate Control|Vent Windows';
+    'act:1x1@0,0:Headlights|High Beam;act:1x1@0,1:Headlights|Fog Lights (beta);'
+    'act:1x1@0,2:Wipers|Single Wipe;act:1x1@0,3:Accessibility|Hazard Lights;speed:4x4@1,0;power:2x2@5,0;'
+    'battery:2x2@5,2;act:1x1@7,0:Climate Control|Recirculation Toggle;'
+    'act:1x1@7,1:Climate Control|Defog/Defrost;act:1x1@7,2:Climate Control|AC Toggle;'
+    'act:1x1@7,3:Heated Seats|Toggle FL;|;act:1x1@0,0:Open|Trunk;act:1x1@0,1:Open|Front Left Door;'
+    'act:1x1@0,2:Open|Rear Left Door;act:1x1@0,3:Mirrors|Fold mirrors;tyres:2x2@1,0;'
+    'combo:2x2@1,2:outside,cabin,lv_v;battery:2x2@3,0;stat:2x1@3,2:range;stat:2x1@3,3:pack_left;'
+    'act:1x1@5,0:Lock / Unlock|Lock;act:1x1@5,1:Climate Control|Keep Climate On;'
+    'act:1x1@5,2:Climate Control|Camp Mode;act:1x1@5,3:Open|Glovebox;act:1x1@6,0:Lock / Unlock|Unlock;'
+    'act:1x1@6,1:Climate Control|Dog Mode;act:1x1@6,2:Climate Control|Vent Windows;'
+    'act:1x1@6,3:Charging|Charge Port;act:1x1@7,0:Open|Frunk;act:1x1@7,1:Open|Front Right Door;'
+    'act:1x1@7,2:Open|Rear Right Door;links:1x1@7,3;|;battery:4x4@0,0;stat:2x1@4,0:power;stat:2x1@4,1:pack_v;'
+    'stat:2x1@4,2:pack_left;stat:2x1@4,3:range;clock:1x1@6,0;links:1x1@7,0;act:1x1@6,1:Charging|Charge Port;'
+    'act:1x1@7,1:Charging|Battery Precondition (beta);stat:2x1@6,2:cell_tmin;stat:2x1@6,3:heating;|;'
+    'act:2x2@0,0:Seat Massage|Left Seat Massage;act:2x2@0,2:Seat Massage|Right Seat Massage;'
+    'act:1x1@2,0:Heated Seats|Toggle FL;act:1x1@2,1:Heated Seats|Toggle RL;'
+    'act:1x1@2,2:Climate Control|Steering Wheel Heater;act:1x1@2,3:Seat Cooling|Toggle FL;'
+    'act:1x1@3,0:Heated Seats|Toggle FR;act:1x1@3,1:Heated Seats|Toggle RR;'
+    'act:1x1@3,2:Heated Seats|All Heaters OFF;act:1x1@3,3:Seat Cooling|Toggle FR;'
+    'act:1x1@4,0:Climate Control|AC Toggle;act:1x1@4,1:Climate Control|Defog/Defrost;'
+    'act:1x1@4,2:Climate Control|Fan speed +;act:1x1@4,3:Climate Control|Bioweapon Defence;'
+    'act:1x1@5,0:Climate Control|Recirculation Toggle;act:1x1@5,1:Climate Control|Climate System ON/OFF;'
+    'act:1x1@5,2:Climate Control|Fan speed -;act:1x1@5,3:Others|Interior Lights;nav:2x1@6,0;media:2x1@6,1;'
+    'act:2x2@6,2:Autopilot|Follow Distance';
 
 /// The default set for a grid [cols] wide.
 List<GridItem> gridDefault(int cols) => gridParse(cols >= 14 ? kGridWide : cols >= 10 ? kGridMid : kGridNarrow);
@@ -598,5 +667,37 @@ class Trips {
     }
     dirty = true;
     return save;
+  }
+}
+
+/// What the car is doing, from Bluetooth alone (the grid's page automation;
+/// the screens' bt_situation): driving (D, R or N), parked (P), charging (P
+/// with energy going into the pack, over 1 kW). One counts once it has held
+/// 2 s (charging 10 s); only a change of it is said, so the pages are left to
+/// the driver in between.
+const kSitDrive = 0, kSitPark = 1, kSitCharge = 2;
+
+class GridSituation {
+  int _cand = -1, _settled = -1, _candAt = 0;
+
+  /// [gs] the stats, [live] the car's data fresh, [nowMs] a clock in ms: the
+  /// situation just settled (kSit*), or null.
+  int? feed(List<double> gs, bool live, int nowMs) {
+    final g = gs[bsGear], pw = gs[bsPower];
+    var raw = -1; // not known now (no data, the gear between): nothing settles
+    if (live && !g.isNaN) {
+      final c = String.fromCharCode(g.round());
+      if (c == 'P') {
+        raw = !pw.isNaN && pw < -1 ? kSitCharge : kSitPark;
+      } else if (c == 'D' || c == 'R' || c == 'N') {
+        raw = kSitDrive;
+      }
+    }
+    if (raw != _cand) {
+      _cand = raw;
+      _candAt = nowMs;
+    }
+    if (_cand < 0 || _cand == _settled || nowMs - _candAt < (_cand == kSitCharge ? 10000 : 2000)) return null;
+    return _settled = _cand;
   }
 }

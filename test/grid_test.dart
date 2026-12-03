@@ -20,9 +20,12 @@ void main() {
       final l = gridParse(screens);
       expect(l, hasLength(17));
       expect(gridText(l), screens.replaceFirst('proj:2x1;', ''));
-      expect(gridText(gridDefault(8)), kGridNarrow); // the phone's 8 columns
-      expect(gridText(gridDefault(10)), kGridMid.replaceFirst('proj:2x1;', ''));
-      expect(gridText(gridDefault(14)), kGridWide.replaceFirst('proj:2x1;', ''));
+      // the default sets: every widget read (the projection left out), and their text stable once written
+      for (final (n, text) in [(8, kGridNarrow), (10, kGridMid), (14, kGridWide)]) {
+        final want = text.split(';').where((t) => t != '|' && !t.startsWith('proj:')).length;
+        expect(gridDefault(n), hasLength(want));
+        expect(gridText(gridParse(gridText(gridDefault(n)))), gridText(gridDefault(n)));
+      }
     });
 
     test('every type and size, and args, round trip', () {
@@ -99,14 +102,14 @@ void main() {
       expect(GridGeom(1920 - 16, 720).cols, 10);
     });
 
-    test("the phone's default set fills both its pages, no hole", () {
+    test("the phone's default set fills its four pages (driving, parked, charging, comfort), no hole", () {
       final (p, pages) = gridPack(gridDefault(8), 8);
-      expect(pages, 2);
+      expect(pages, 4);
       expect(p.every((x) => x.page >= 0 && x.row + x.h <= 4 && x.col + x.w <= 8), isTrue);
-      for (var pg = 0; pg < 2; pg++) {
+      for (var pg = 0; pg < 4; pg++) {
         expect(p.where((x) => x.page == pg).fold(0, (a, x) => a + x.w * x.h), 32);
       }
-      expect([for (final x in p.take(3)) (x.page, x.col, x.row)], [(0, 0, 0), (0, 2, 0), (0, 4, 0)]);
+      expect([for (final x in p.take(3)) (x.page, x.col, x.row)], [(0, 0, 0), (0, 0, 1), (0, 0, 2)]); // (down its left)
     });
 
     test('first fit, row by row, page after page', () {
@@ -367,6 +370,35 @@ void main() {
       expect(Trips()..load('garbage'), isA<Trips>().having((x) => x.day, 'day', -1));
     });
   });
+  test('the page automation: a situation once it has held (2 s; charging 10 s), said once', () {
+    final gs = List<double>.filled(bsGear + bsPower + 10, double.nan);
+    final t = GridSituation();
+    expect(t.feed(gs, true, 0), isNull); // no gear: nothing
+    gs[bsGear] = 'P'.codeUnitAt(0).toDouble();
+    gs[bsPower] = 0.3;
+    expect(t.feed(gs, true, 1000), isNull);
+    expect(t.feed(gs, true, 2999), isNull);
+    expect(t.feed(gs, true, 3000), kSitPark);
+    expect(t.feed(gs, true, 9000), isNull); // said once
+    gs[bsGear] = 'D'.codeUnitAt(0).toDouble();
+    expect(t.feed(gs, true, 10000), isNull);
+    gs[bsGear] = 'P'.codeUnitAt(0).toDouble(); // back within 2 s: no drive said
+    expect(t.feed(gs, true, 11000), isNull);
+    expect(t.feed(gs, true, 14000), isNull);
+    gs[bsGear] = 'R'.codeUnitAt(0).toDouble();
+    t.feed(gs, true, 15000);
+    expect(t.feed(gs, true, 17000), kSitDrive); // R counts as driving
+    gs[bsGear] = 'P'.codeUnitAt(0).toDouble();
+    gs[bsPower] = -7.2; // plugged in
+    t.feed(gs, true, 20000);
+    expect(t.feed(gs, true, 25000), isNull); // (not yet: 10 s)
+    expect(t.feed(gs, true, 30000), kSitCharge);
+    expect(t.feed(gs, false, 40000), isNull); // the data gone: nothing
+    gs[bsPower] = 0;
+    t.feed(gs, true, 50000);
+    expect(t.feed(gs, true, 52000), kSitPark);
+  });
+
 }
 
 /// A Commander whose subscriptions go nowhere, counted.

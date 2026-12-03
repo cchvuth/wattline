@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'car_actions.dart';
 import 'commander.dart';
+import 'glyphs.dart';
 import 'panda.dart';
 
 /// Every S3XY function (car_actions.dart), in the S3XY app's groups, pressed
@@ -140,7 +141,6 @@ class _CarPanelState extends State<CarPanel> {
         ]),
       );
 
-  // A choice to make: the menu's arrow after the name.
   Widget _btn(CarAction a) => Builder(
         builder: (context) => OutlinedButton.icon(
           onPressed: _busy ? null : () => _tap(context, a),
@@ -150,9 +150,12 @@ class _CarPanelState extends State<CarPanel> {
             disabledForegroundColor: Colors.white,
             side: const BorderSide(color: Colors.white70),
           ),
-          iconAlignment: IconAlignment.end,
-          icon: a.options.length > 1 ? const Icon(Icons.arrow_drop_down, size: 18) : null,
-          label: Text(a.name),
+          // Its icon first (glyphs.dart kActionIcons, the screens' alike); a
+          // choice to make: the menu's arrow after the name.
+          icon: ActionIcon(a.icon, size: 18),
+          label: a.options.length > 1
+              ? Row(mainAxisSize: MainAxisSize.min, children: [Text(a.name), const Icon(Icons.arrow_drop_down, size: 18)])
+              : Text(a.name),
         ),
       );
 }

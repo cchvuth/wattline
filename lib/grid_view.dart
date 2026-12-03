@@ -9,6 +9,7 @@ import 'car_actions.dart';
 import 'car_panel.dart';
 import 'commander.dart';
 import 'gauge.dart';
+import 'glyphs.dart';
 import 'grid.dart';
 import 'panda.dart';
 
@@ -28,6 +29,7 @@ class BtGrid extends StatefulWidget {
     required this.trips,
     required this.press,
     this.bg = 5,
+    this.auto = const [1, 2, 3],
     this.onTripSave,
     this.onSettings,
     this.onFields,
@@ -48,6 +50,10 @@ class BtGrid extends StatefulWidget {
 
   /// The cards' white over the black, % (0-30).
   final int bg;
+
+  /// The page (1-8, 0 none) it turns to as the car starts driving, parks,
+  /// charges (grid.dart [GridSituation]).
+  final List<int> auto;
   final VoidCallback? onSettings;
 
   /// The Commander fields the shown widgets need, on each change.
@@ -74,8 +80,9 @@ const _litOpt = Color(0x664EA1FF);
 const _minText = 11.0, _minCap = 12.0, _minUnit = 11.0;
 
 class _Pick {
-  const _Pick(this.word, {this.head = false, this.red = false, this.onTap});
+  const _Pick(this.word, {this.head = false, this.red = false, this.onTap, this.icon});
   final String word;
+  final String? icon; // a button's (kActionIcons), before its word
   final bool head, red;
   final VoidCallback? onTap;
 }
@@ -98,6 +105,7 @@ class BtGridState extends State<BtGrid> {
   // it loses nothing), the last one down; held at a screen edge, the page
   // turns (a timer); past the last page, a drop starts a new one.
   int? _dragPointer, _downPointer;
+  int _fingers = 0; // (on the grid now: the page automation waits for none)
   Timer? _edgeTimer;
   int _edgeDir = 0;
   bool _dragNewPage = false;
@@ -106,6 +114,8 @@ class BtGridState extends State<BtGrid> {
   int? _resizeI, _resizePick;
   bool _resizeTl = false;
   int _pagesNow = 1; // (the pages as last built)
+  final _sit = GridSituation(); // what the car is doing: its page as it starts
+  int _sitPage = 0, _sitAt = 0; // its page waiting to be shown (1-8; 0 none), since when
   Rect _resizeAnchor = Rect.zero;
 
   int? _pending; // the button whose press is out
@@ -201,6 +211,26 @@ class BtGridState extends State<BtGrid> {
           widget.onFields?.call(fields);
         }
         final g = _G(context, geom, widget, btStatsEval(widget.obd));
+        // The page for what the car is doing, as it starts doing it; left to
+        // the driver in between, never under a finger or while editing.
+        // It waits (10 s at most) for no finger; dropped as the driver turns a
+        // page, or in the edit mode.
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final sit = _sit.feed(g.gs, btCar(widget.obd).live, now);
+        if (sit != null) {
+          _sitPage = widget.auto[sit];
+          _sitAt = now;
+        }
+        if (_sitPage > 0 && (_edit || now - _sitAt > 10000)) _sitPage = 0;
+        if (_sitPage > 0 && _dragI == null && _resizeI == null && _fingers == 0) {
+          final want = _sitPage;
+          _sitPage = 0;
+          if (want <= pages && want - 1 != _page) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _pages.hasClients && want - 1 < _pagesNow) _pages.jumpToPage(want - 1);
+            });
+          }
+        }
         // The figures' session lows and highs, on every page (only the one
         // shown is built), by the figure (a trip's tap or a move keeps them).
         for (var i = 0; i < _items.length; i++) {
@@ -215,14 +245,18 @@ class BtGridState extends State<BtGrid> {
           onPointerDown: (e) {
             _editTouch = DateTime.now();
             _downPointer = e.pointer;
+            _fingers++;
+            _sitPage = 0; // (a finger on the grid: the driver's page, the automation's waiting one dropped)
           },
           onPointerMove: (e) {
             if (_dragOn && e.pointer == _dragPointer) _dragMove(g, e.position, pages);
           },
           onPointerUp: (e) {
+            _fingers = max(0, _fingers - 1);
             if (_dragOn && e.pointer == _dragPointer) _dragEnd(g);
           },
           onPointerCancel: (e) {
+            _fingers = max(0, _fingers - 1);
             if (_dragOn && e.pointer == _dragPointer) _dragEnd(g, cut: true); // (the system took it: no drop)
             if (_resizeI != null) setState(() => _resizeI = _resizePick = null); // (nor a size)
           },
@@ -230,7 +264,10 @@ class BtGridState extends State<BtGrid> {
             PageView.builder(
               controller: _pages,
               physics: _edit ? const NeverScrollableScrollPhysics() : const PageScrollPhysics(),
-              onPageChanged: (p) => setState(() => _page = p),
+              onPageChanged: (p) => setState(() {
+                _page = p;
+                _sitPage = 0; // (the driver's page: the automation's waiting one dropped; its own jump has none left)
+              }),
               itemCount: pages,
               itemBuilder: (context, p) => Stack(clipBehavior: Clip.none, children: [
                 // Off the cards: a long press starts the edit mode; while
@@ -343,6 +380,7 @@ class BtGridState extends State<BtGrid> {
       body = Stack(children: [
         IgnorePointer(child: body),
         if (item.type.sizes.length > 1 && !lifted) ...[_handle(g, i, r), _handle(g, i, r, tl: true)],
+        if (_items.length > 1 && !lifted) _removeBtn(g, i), // (none left would be the default set again)
       ]);
     }
     Widget c = DecoratedBox(
@@ -509,6 +547,30 @@ class BtGridState extends State<BtGrid> {
   // has room). Its press is no tap and no drag of the card.
 
   /// [tl]: the top-left handle (the card's bottom-right stays still).
+  /// The edit mode's remove button at a card's top-right corner: a dark disc
+  /// with a cross (no bright fill at night); the widget gone at once, Undo
+  /// brings it back.
+  Widget _removeBtn(_G g, int i) {
+    final d = max(g.ch * 0.22, 26.0), m = g.ch * 0.05;
+    return Positioned(
+      top: m,
+      right: m,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          _editTouch = DateTime.now();
+          if (_items.length > 1) _commit(_copy()..removeAt(i));
+        },
+        child: Container(
+          width: d,
+          height: d,
+          decoration: BoxDecoration(color: _pickRow, shape: BoxShape.circle, border: Border.all(color: _w38)),
+          child: Icon(Icons.close, size: d * 0.62, color: Colors.white),
+        ),
+      ),
+    );
+  }
+
   Widget _handle(_G g, int i, Rect r, {bool tl = false}) {
     final hs = max(g.ch * 0.3, 36.0);
     void pick(Offset global) {
@@ -737,7 +799,7 @@ class BtGridState extends State<BtGrid> {
   void _pickActs(String group, {int? change}) => _show(actGroup(group), [
         for (var k = 0; k < kCarActions.length; k++)
           if (kCarActions[k].group == group)
-            _Pick(kCarActions[k].name, onTap: () {
+            _Pick(kCarActions[k].name, icon: kCarActions[k].icon, onTap: () {
               if (change != null) {
                 final g = _items[change].copy();
                 g.arg[0] = k;
@@ -872,12 +934,20 @@ class BtGridState extends State<BtGrid> {
                 alignment: Alignment.centerLeft,
                 child: Padding(
                   padding: EdgeInsets.only(left: row * 0.3, right: row * 0.2),
-                  child: Text(r.word,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: r.head
-                          ? g.style(g.fs(0.13, _minCap), FontWeight.w500, _m3Primary)
-                          : g.style(g.fs(0.17, 14), FontWeight.w400, r.red ? kAlert : _m3OnSurface)),
+                  child: Row(children: [
+                    if (r.icon != null) ...[
+                      ActionIcon(r.icon!, size: row * 0.45, color: _m3OnSurface),
+                      SizedBox(width: row * 0.25),
+                    ],
+                    Expanded(
+                      child: Text(r.word,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: r.head
+                              ? g.style(g.fs(0.13, _minCap), FontWeight.w500, _m3Primary)
+                              : g.style(g.fs(0.17, 14), FontWeight.w400, r.red ? kAlert : _m3OnSurface)),
+                    ),
+                  ]),
                 ),
               ),
             ),
@@ -1150,76 +1220,60 @@ class BtGridState extends State<BtGrid> {
     return out;
   }
 
-  /// A button: its name (and group); under it, at one place whatever lines
-  /// the name takes, its state as the car reports it: a dash, grey off and
+  /// A button: its icon; under it its state as the car reports it: a dash, grey off and
   /// blue on, or the word of one of more states in blue. The 2x2 with
   /// choices lights the choice's word instead. No fill: nothing bright at
   /// night. Its press out: the card's accent edge.
   void _act(_G g, List<Widget> out, int i, double w, double h, int zw, int zh) {
-    final a = kCarActions[_items[i].arg[0]], r = actRuleOf(a), ch = g.ch, pad = g.pad, full = w - 2 * pad;
+    final a = kCarActions[_items[i].arg[0]], r = actRuleOf(a), ch = g.ch, pad = g.pad;
     final live = btCar(widget.obd).live, m = _massage(); // (Bluetooth's, as every figure of the grid)
     final opts = zh == 2 && zw >= 2 && a.options.length > 1;
     final on = actAt(a, g.gs, live: live, massage: m); // the choice the car is at
     String word(int j) => a.options[j].$1 ?? '${a.options[j].$2}';
-    if (zw == 1) { // its group over it; the name centred, shrunk to fit (its state under it)
-      out.add(_at(
-          Alignment.topCenter,
-          0,
-          pad * 0.8,
-          SizedBox(
-              width: w - pad,
-              // (shrunk to its width, 10 dp at least, before the dots: HEATED SEATS whole)
-              child: Text(actGroup(a.group).toUpperCase(),
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: g.shrunk(actGroup(a.group).toUpperCase(),
-                      g.style(g.fs(0.12, _minText), FontWeight.w500, _w54), w - pad, 10)))));
-      out.add(_at(
-          Alignment.center,
-          0,
-          r != null ? ch * 0.02 : ch * 0.06,
-          SizedBox(
-            width: w - pad,
-            height: max(1.0, h - 2 * (pad * 0.8 + ch * 0.17)), // (between its group and its state)
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(_twoLines(a.name),
-                  textAlign: TextAlign.center, style: g.style(g.fs(0.2), FontWeight.w500, Colors.white)),
-            ),
-          )));
-    } else {
-      out.add(_at(Alignment.topLeft, pad, pad, g.cap(actGroup(a.group).toUpperCase(), width: full)));
-      // (the 2x1: under its group, two lines at most with its state under them)
-      final top = zh == 1 || a.options.length > 1;
-      out.add(_at(
-          top ? Alignment.topLeft : Alignment.centerLeft,
-          pad,
-          top ? pad + ch * (zh == 1 ? 0.19 : 0.16) : r != null ? -ch * 0.04 : ch * 0.05,
-          SizedBox(
-              width: full,
-              child: Text(a.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: g.style(g.fs(zh == 2 ? 0.26 : 0.2), FontWeight.w500, Colors.white)))));
-      if (opts) { // its options as buttons, in one row, big enough for a finger on the move
-        final n = min(a.options.length, 4), g8 = pad * 0.6, bw = (w - 2 * pad - (n - 1) * g8) / n, bh = ch * 0.45;
-        for (var j = 0; j < n; j++) {
-          out.add(_opt(g, i, j, pad + j * (bw + g8), h - pad - bh, bw, bh, word(j), j == on));
-        }
+    // On its choice buttons only what differs ("Profile 1".."Profile 4": 1..4).
+    final shown = min(a.options.length, 4);
+    var cut = 0;
+    for (var k = 0; k < word(0).length; k++) {
+      if (word(0)[k] != ' ') continue;
+      final pre = word(0).substring(0, k + 1);
+      if ([for (var j = 0; j < shown; j++) word(j)].every((w) => w.startsWith(pre) && w.length > pre.length)) {
+        cut = k + 1;
+      } else {
+        break;
       }
     }
-    // Its state, at one place: the 1x1 and the long 2x1 centred, the 2x2 from
-    // the left, a 2x2 with choices just over them.
-    final mid = zh == 1, y = -pad * 1.1, dash = max(ch * 0.035, 3.0);
-    final align = mid ? Alignment.bottomCenter : Alignment.bottomLeft;
+    // Its icon alone (glyphs.dart kActionIcons, the screens' alike): the name
+    // is the car panel's and the picker's, here it never fit. In the middle
+    // of what is over its state, or over its choices.
+    final hasState = r != null && !(actMulti(r) && opts && a.options.length <= 4);
+    final under = r != null && actMulti(r) ? ch * 0.24 : ch * 0.14; // (a word under it takes more than a dash)
+    final bh = ch * 0.45;
+    var bot = opts ? pad * 1.6 + bh : hasState ? pad * 1.1 + under : pad, top = hasState || opts ? pad : bot;
+    if (a.tag.isNotEmpty) { // its tag over it, where others share its icon (a side, a level): small, the icon under it
+      final tag = g.cap(a.tag, color: _w70, width: w - pad, centre: true, spaced: false);
+      out.add(_at(Alignment.topCenter, 0, pad * 0.8, tag));
+      top = pad * 0.8 + g.fs(0.13, _minCap) * 1.25 + pad * 0.2;
+      if (!hasState && !opts) bot = pad;
+    }
+    final d = max(0.0, min(ch * (zh == 2 ? 0.7 : 0.44), h - top - bot));
+    out.add(_at(Alignment.topCenter, 0, top + (h - top - bot - d) / 2, ActionIcon(a.icon, size: d, color: Colors.white)));
+    if (opts) { // its options as buttons, in one row, big enough for a finger on the move
+      final n = min(a.options.length, 4), g8 = pad * 0.6, bw = (w - 2 * pad - (n - 1) * g8) / n;
+      for (var j = 0; j < n; j++) {
+        out.add(_opt(g, i, j, pad + j * (bw + g8), h - pad - bh, bw, bh, word(j).substring(cut), j == on));
+      }
+    }
+    // Its state, at one place: centred under its icon, a 2x2 with choices
+    // just over them.
+    final y = -pad * 1.1, dash = max(ch * 0.035, 3.0);
+    const align = Alignment.bottomCenter; // (under its icon, centred, at every size)
+    const sx = 0.0;
     // Its press out: a small spinner in its state's place, its middle on the
     // dash's, until the answer (made and gone with it: no animation for a
     // button at rest); any button, with a state or none.
     if (_pending == i) {
       final d = ch * 0.16, below = (opts ? pad * 1.6 + ch * 0.45 : pad * 1.1) - (d - dash) / 2;
-      out.add(_at(align, mid ? 0 : pad, -below, SizedBox(width: d, height: d, child: const _Spinner())));
+      out.add(_at(align, sx, -below, SizedBox(width: d, height: d, child: const _Spinner())));
       return;
     }
     // On a 2x2 with choices none (the choice in blue says it), unless the car
@@ -1229,13 +1283,13 @@ class BtGridState extends State<BtGrid> {
     if (actMulti(r)) {
       final massage = r.how != ActHow.opt;
       final text = on >= 0 ? word(on) : massage && live ? 'Off' : '';
-      out.add(_at(align, mid ? 0 : pad, (opts ? -(pad * 1.6 + ch * 0.45) : y) + pad * 0.3,
+      out.add(_at(align, sx, (opts ? -(pad * 1.6 + ch * 0.45) : y) + pad * 0.3,
           Text(text, maxLines: 1, style: g.style(g.fs(0.16, _minCap), FontWeight.w500, on >= 0 ? kAccent : _w54))));
     } else {
       final lit = actLit(a, -1, g.gs, live: live, massage: m);
       out.add(_at(
           align,
-          mid ? 0 : pad,
+          sx,
           y,
           Container(
               width: ch * 0.2,
@@ -1558,15 +1612,6 @@ class BtGridState extends State<BtGrid> {
 /// [c] placed as LVGL's align does: at [a] in its card, moved by (dx, dy).
 Widget _at(Alignment a, double dx, double dy, Widget c) => Positioned.fill(
     child: Align(alignment: a, child: Transform.translate(offset: Offset(dx, dy), child: c)));
-
-/// [t] on two lines at the space nearest its middle.
-String _twoLines(String t) {
-  int? at;
-  for (var i = 0; i < t.length; i++) {
-    if (t[i] == ' ' && (at == null || (2 * i - t.length).abs() < (2 * at - t.length).abs())) at = i;
-  }
-  return at == null ? t : '${t.substring(0, at)}\n${t.substring(at + 1)}';
-}
 
 enum _Kind { fig, unit, regular, medium }
 
