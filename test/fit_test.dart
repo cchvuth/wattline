@@ -349,9 +349,9 @@ void main() {
     // The layout: full unless picked, kept; basic, the grid, back to full
     // for the full layout's switch below (basic shows those figures whatever
     // it says).
-    await _page(t, 'Car'); // the layout's choice and switches
+    await _page(t, 'Layout'); // the layout's choice and switches
     final layout = find.descendant(
-        of: find.ancestor(of: find.text('Layout'), matching: find.byType(Row)).first,
+        of: find.ancestor(of: find.text('Layout').last, matching: find.byType(Row)).first, // (not the page's title)
         matching: find.byType(DropdownButton<int>));
     Future<void> pick(String word) async {
       await t.ensureVisible(layout);

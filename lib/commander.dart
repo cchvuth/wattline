@@ -400,7 +400,9 @@ class Commander extends ChangeNotifier {
     // Held before connecting: FBP's MTU request can throw with the link up,
     // and a link nobody closes keeps the Commander from advertising.
     _dev = dev;
-    await dev.connect(timeout: const Duration(seconds: 15));
+    // 30 s: next to the WiFi stream a connect can take 15-20 s (the
+    // screens' logs: a 15 s limit cut links that were coming).
+    await dev.connect(timeout: const Duration(seconds: 30));
 
     // Endpoints are named by their 0x2901 user descriptions.
     final ep = <String, BluetoothCharacteristic>{};

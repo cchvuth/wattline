@@ -1130,7 +1130,9 @@ class _DashPageState extends State<DashPage> {
                   ),
                   const SizedBox(height: 8),
                   group(redraw, 'connection', 'Connection', null, Icons.wifi),
-                  group(redraw, 'car', 'Car', '${_obd.car.label}, ${_grid ? 'grid' : _basic ? 'basic' : 'full'} layout', Icons.directions_car_outlined),
+                  group(redraw, 'car', 'Car', _obd.car.label, Icons.directions_car_outlined),
+                  group(redraw, 'layout', 'Layout', '${_grid ? 'Grid' : _basic ? 'Basic' : 'Full'}, widgets and grid pages', Icons.dashboard_outlined),
+                  group(redraw, 'units', 'Units', '${_obd.kph ? 'km/h' : 'mph'}, ${_obd.fahrenheit ? '°F' : '°C'}, ${_obd.psi ? 'psi' : 'bar'}', Icons.straighten),
                   group(redraw, 'advanced', 'Advanced', 'Polling, Bluetooth timing and logs', Icons.tune),
                   const SizedBox(height: 8),
                   // The rest, as links: onto a second line rather than off a narrow screen.
@@ -1241,6 +1243,10 @@ class _DashPageState extends State<DashPage> {
                       label: Text(_obd.car.label),
                     ),
                   ]),
+                ],
+              // Which dash and how it looks: the grid's cards and pages.
+              'layout' => [
+                  back(redraw, 'Layout'),
                   // Full, basic or the grid (the gear's tap still swaps full and basic).
                   choice('Layout', 'Full, basic (bigger text, swipe the side cards), or a grid of your own widgets: a long press on it edits them',
                       _layout, const [(0, 'Full'), (1, 'Basic'), (2, 'Grid')], _setLayout, redraw),
@@ -1250,16 +1256,15 @@ class _DashPageState extends State<DashPage> {
                   toggle('Smooth power ring (more battery)', _smooth, (v) => _smooth = v, redraw, key: 'smoothRing'),
                   // The figures few glance at: off, the rows go, the rest closes up.
                   toggle('Show 12 V, other power and cell imbalance', _minor, (v) => _minor = v, redraw, key: 'minorFigures'),
-                  // Each as the car's settings have it; untouched, the car's speed
-                  // unit, temperatures with it, tyres in psi.
-                  toggle('Distance and speed in miles (mph)', !_obd.kph, (v) => _obd.kmPick = !v, redraw, key: 'unitMiles'),
-                  toggle('Temperature in °F', _obd.fahrenheit, (v) => _obd.fahrenheitPick = v, redraw, key: 'unitF'),
-                  toggle('Tyre pressure in psi', _obd.psi, (v) => _obd.psiPick = v, redraw, key: 'unitPsi'),
                   // The Bluetooth grid: when it stands in for the dash, and its cards.
                   choice('Widget background', "How light the widgets' cards are over the black", _gridBg,
                       [for (final p in const [0, 5, 10, 15, 20, 30]) (p, '$p %')], (v) => _gridBg = v, redraw, key: 'gridBg'),
                   // The grid's page by what the car is doing, turned to as it
                   // starts (left to you in between).
+                  const Padding(
+                    padding: EdgeInsets.only(top: 12, bottom: 4),
+                    child: Align(alignment: Alignment.centerLeft, child: Text('Grid pages', style: status)),
+                  ),
                   for (final (k, key, label, about) in const [
                     (0, 'gridAutoDrive', 'Grid page when driving', 'Turned to as you shift into D, R or N'),
                     (1, 'gridAutoPark', 'Grid page when parked', 'Turned to as you shift into P'),
@@ -1267,6 +1272,14 @@ class _DashPageState extends State<DashPage> {
                   ])
                     choice(label, about, _gridAuto[k], [(0, 'Off'), for (var p = 1; p <= 8; p++) (p, 'Page $p')],
                         (v) => _gridAuto[k] = v, redraw, key: key),
+                ],
+              // Each as the car's settings have it; untouched, the car's speed
+              // unit, temperatures with it, tyres in psi.
+              'units' => [
+                  back(redraw, 'Units'),
+                  toggle('Distance and speed in miles (mph)', !_obd.kph, (v) => _obd.kmPick = !v, redraw, key: 'unitMiles'),
+                  toggle('Temperature in °F', _obd.fahrenheit, (v) => _obd.fahrenheitPick = v, redraw, key: 'unitF'),
+                  toggle('Tyre pressure in psi', _obd.psi, (v) => _obd.psiPick = v, redraw, key: 'unitPsi'),
                 ],
               // The tuning few need.
               _ => [
