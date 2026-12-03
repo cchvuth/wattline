@@ -12,6 +12,16 @@ typedef Change = ({String version, String title, List<String> notes, List<String
 
 const kChangelog = <Change>[
   (
+    version: '1.7.9',
+    title: 'The car as an outline',
+    notes: [
+      'A new look for the car: its line drawing in grey (Settings, Car: Car as an outline), the seats, lights and tyres over it as on the picture',
+      'The tyre pressures on a dark pill, as the rows\' air: easier to read over the car',
+      'Bug fixes and improvements',
+    ],
+    shots: ['car-outline.jpg'],
+  ),
+  (
     version: '1.7.8',
     title: 'Settings that are easier to find',
     notes: [
