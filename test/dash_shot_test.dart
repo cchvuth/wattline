@@ -254,6 +254,36 @@ final _shots = <String, (Size, Panda Function())>{
     ..fan2 = '1'
     ..buckled.addAll({'D', 'P', '2L', '3R'})
     ..belt2R = true)),
+  // "Car as an outline": the 7-seater's picture as its outline, the seats
+  // and lights over it as on the picture, a belt left undone.
+  'outline-7-seats': (const Size(823.5, 384), () => _seen(_car()
+    ..speed = 0
+    ..gear = 'P'
+    ..socPct = 67
+    ..rangeMi = 214
+    ..drl = true
+    ..lowBeam = true
+    ..cabinC1 = 21
+    ..cabinC2 = 21
+    ..cabinC3 = 20
+    ..fan1 = '2'
+    ..buckled.addAll({'D', 'P', '2L'})
+    ..belt2R = true
+    ..carOutline = true)),
+  // The Model 3 as its outline, at dusk, braking.
+  'outline-model-3': (const Size(823.5, 384), () => _seen(_car()
+    ..car = Car.model3
+    ..drl = true
+    ..lowBeam = true
+    ..braking = true
+    ..speed = 23
+    ..gear = 'D'
+    ..socPct = 64
+    ..rangeMi = 198
+    ..cabinC1 = 21
+    ..cabinC2 = 21
+    ..buckled.addAll({'D', 'P'})
+    ..carOutline = true)),
   // A Supercharger in the cold: the pack still warming holds it back, the
   // windscreen defrosting.
   'charging': (const Size(823.5, 384), () => _seen(_car()

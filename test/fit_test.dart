@@ -585,6 +585,19 @@ void main() {
     });
   }
 
+  // "Car as an outline": the picture's outline in its place, the same frame.
+  testWidgets('the car as an outline', (t) async {
+    t.view.physicalSize = const Size(823, 384);
+    final o = Panda()
+      ..fromBt({61: 74, 66: 4, 111: 59, 132: 2900})
+      ..carOutline = true;
+    await t.pumpWidget(MaterialApp(theme: kTheme, home: DashPage(demo: o, bt: Commander())));
+    await _frames(t);
+    expect(find.image(const AssetImage('assets/car/car_outline.png')), findsOneWidget);
+    expect(find.image(const AssetImage('assets/car/car.png')), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
   // A tap on the gear under the speed swaps the full and the basic layout,
   // and the choice is kept.
   testWidgets('the gear swaps the layouts', (t) async {

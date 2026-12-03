@@ -193,6 +193,9 @@ class Panda extends ChangeNotifier {
   /// Tyre pressures in psi: the owner's pick, else psi.
   bool get psi => psiPick ?? true;
 
+  /// The car drawn as an outline of its picture (car_outline.png), not the picture itself: the owner's pick.
+  bool carOutline = false;
+
   // A speed in the car's display unit, in the display's; while the car's
   // unit is unknown, taken as the display's.
   double _fromCar(double v) => _carKph == null || _carKph == kph ? v : _carKph! ? v / 1.609344 : v * 1.609344;

@@ -1919,7 +1919,8 @@ final class _Turn {
 /// width and length. The Model Y's two (5 and 7 seats) are the same car at
 /// the same size and place, so they share one set. What a car is lives in
 /// [Car]; this is only how it is drawn. Its folder holds `car.png` (lamps
-/// off, seats dark) and a `seat_<name>.png` mask for each of the car's
+/// off, seats dark), `car_outline.png` (the owner's line drawing, tools/outline_cars.py)
+/// and a `seat_<name>.png` mask for each of the car's
 /// seats ([Car.seatNames]), the seat as a white one, to take the belt's colour.
 final class _Picture {
   const _Picture({
@@ -2419,14 +2420,19 @@ class _Cabin extends StatelessWidget {
       final bk = (o.wheelBrakePct(wheel) ?? 0).round();
       final braked = bk >= 1 && o.speed > 0;
       return Positioned(
-          left: left ? carW * pic.tyreL - tyreOut : null,
-          right: left ? null : carW * pic.tyreR - tyreOut,
-          width: carW * pic.tyreW * f,
+          // (5 wider each side: the pill's padding, the figures their full size)
+          left: left ? carW * pic.tyreL - tyreOut - 5 : null,
+          right: left ? null : carW * pic.tyreR - tyreOut - 5,
+          width: carW * pic.tyreW * f + 10,
           top: carH * at - scale(15) * f,
           height: scale(30) * f,
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
+            // On a dark pill as the rows' air: readable over the body.
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(braked ? '$bk' : bar == null ? '—' : o.psi ? (bar * 14.5038).round().toString() : bar.toStringAsFixed(1),
                   style: TextStyle(
                       color: braked ? kAlert : Colors.white,
@@ -2438,7 +2444,8 @@ class _Cabin extends StatelessWidget {
               Text(braked ? '%' : o.psi ? 'psi' : 'bar',
                   style: TextStyle(
                       color: braked ? kAlert : Colors.white60, fontSize: 9 * f, height: 1, shadows: const [Shadow(blurRadius: 3)])),
-            ]),
+              ]),
+            ),
           ),
         );
     }
@@ -2495,12 +2502,15 @@ class _Cabin extends StatelessWidget {
         // The masks are the white-seat picture's seats, multiplied by the
         // colour, shading and all. The beams under it.
         if (o.live) lights(beams: true),
-        Image.asset('$dir/car.png', fit: BoxFit.fill),
+        Image.asset(o.carOutline ? '$dir/car_outline.png' : '$dir/car.png', fit: BoxFit.fill),
         if (live)
           for (final s in o.car.seatNames)
             if (o.unbuckledAt(s) || o.buckled.contains(s))
               Image.asset('$dir/seat_$s.png',
-                  fit: BoxFit.fill, colorBlendMode: BlendMode.modulate, color: o.unbuckledAt(s) ? kAlert : kRegen),
+                  fit: BoxFit.fill,
+                  colorBlendMode: BlendMode.modulate,
+                  // (lighter on the outline: lines, not a picture, round them)
+                  color: (o.unbuckledAt(s) ? kAlert : kRegen).withValues(alpha: o.carOutline ? 0.55 : 1)),
         // The front light bar, lit: the picture's strip and its glow.
         if (o.live && pic.drlStrip && o.frontLit) ...[
           Image.asset('$dir/drl_glow.png', fit: BoxFit.fill), // blurred ahead: no blur each frame

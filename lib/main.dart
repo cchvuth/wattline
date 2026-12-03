@@ -279,6 +279,7 @@ class _DashPageState extends State<DashPage> {
       ..kmPick = switch (prefs.getBool('unitMiles')) { final m? => !m, _ => null }
       ..fahrenheitPick = prefs.getBool('unitF')
       ..psiPick = prefs.getBool('unitPsi')
+      ..carOutline = prefs.getBool('carOutline') ?? false
       ..carKph = prefs.getBool('carKph');
     _obd.sparse = _sparse;
     // None saved (the first launch), or one this build does not know: asked
@@ -1243,6 +1244,8 @@ class _DashPageState extends State<DashPage> {
                       label: Text(_obd.car.label),
                     ),
                   ]),
+                  // Its picture, or its line drawing in grey (tools/outline_cars.py).
+                  toggle('Car as an outline', _obd.carOutline, (v) => _obd.carOutline = v, redraw, key: 'carOutline'),
                 ],
               // Which dash and how it looks: the grid's cards and pages.
               'layout' => [
