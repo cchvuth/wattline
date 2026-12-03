@@ -92,9 +92,12 @@ glow as the speed changes.
 page, as the S3XY Dash and the F133 screen show them: figures, gauges, the
 route, media, trips, tyres, warnings and the car's buttons, each in a few
 sizes. A long press while parked edits them: drag to reorder, tap one for its
-sizes and what it shows, add from the catalogue, undo the last change. Every
-figure in it comes from the Commander's Bluetooth link, which sends only what
-the shown widgets need.
+sizes and what it shows, add from the catalogue, remove with the × at its
+corner, undo the last change. The default set has four pages, driving, parked,
+charging and comfort, and the grid turns to the right one as you drive, park
+or start charging (Settings, Car: Grid page when ...). Buttons show each car
+function's icon. Every figure in it comes from the Commander's Bluetooth link,
+which sends only what the shown widgets need.
 
 | Energy and buttons | Drive and route | The car and energy |
 |---|---|---|

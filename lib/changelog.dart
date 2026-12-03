@@ -12,6 +12,18 @@ typedef Change = ({String version, String title, List<String> notes, List<String
 
 const kChangelog = <Change>[
   (
+    version: '1.7.6',
+    title: 'Grid pages that follow the car',
+    notes: [
+      'A new default grid in four pages: driving, parked, charging and comfort',
+      'The grid turns to its page as you drive, park or start charging (Settings, Car: Grid page when driving, parked, charging)',
+      'Every car function has its own icon; a grid button shows the icon alone, with a short tag where two share one',
+      'In edit mode, the × at a widget\'s top-right corner removes it',
+      'Bug fixes and improvements',
+    ],
+    shots: ['grid-pages.jpg', 'grid-icons.jpg'],
+  ),
+  (
     version: '1.7.5',
     title: 'Editing the grid',
     notes: [
