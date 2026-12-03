@@ -12,6 +12,17 @@ typedef Change = ({String version, String title, List<String> notes, List<String
 
 const kChangelog = <Change>[
   (
+    version: '1.7.8',
+    title: 'Settings that are easier to find',
+    notes: [
+      'Settings in clearer groups: Connection, Car, Layout, Units and Advanced',
+      'Layout holds the layout, the widgets and the grid pages; Units holds miles, °F and psi',
+      'More time for the Commander\'s Bluetooth to connect beside the WiFi stream',
+      'Bug fixes and improvements',
+    ],
+    shots: [],
+  ),
+  (
     version: '1.7.7',
     title: 'Clearer icons',
     notes: [
