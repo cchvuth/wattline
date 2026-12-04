@@ -1733,7 +1733,7 @@ class _DashPageState extends State<DashPage> {
 _ApIcon? _autopilot(Panda o) {
   const blue = Color(0xFF0048FF), grey = Color(0xFF5E5E5E); // the car's own blue
   return switch (o.live ? o.handsOn : null) {
-    3 => const _ApIcon(disc: kWarn, flash: true, words: 'HOLD WHEEL'),
+    3 => _ApIcon(disc: kWarn, flash: true, words: 'HOLD WHEEL', until: o.nagAt?.add(kNagChime)), // its countdown to the chime
     4 || 5 || 9 || 10 => const _ApIcon(disc: kAlert, flash: true, words: 'HOLD WHEEL'), // chiming: about to act
     6 => const _ApIcon(disc: kAlert, flash: true, words: 'SLOWING'),
     7 => const _ApIcon(disc: kAlert, struck: true, words: 'AP LOCKED'),

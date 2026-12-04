@@ -120,6 +120,7 @@ final _shots = <String, (Size, Panda Function())>{
       ..speedLimit = 110
       ..autopilot = 'AUTOPILOT'
       ..handsOn = 3
+      ..nagAt = DateTime.now().subtract(const Duration(milliseconds: 3500)) // its chime 6.5 s off
       ..cruiseSet = 110
       ..followGap = 3
       ..lowBeam = true
@@ -871,12 +872,18 @@ void main() {
     expect(t.widget<GlyphIcon>(find.descendant(of: find.byTooltip('HOLD WHEEL'), matching: find.byType(GlyphIcon))).color,
         Colors.black);
     expect(fade('HOLD WHEEL'), lessThan(0.9)); // flashing
+    // Its countdown to the chime round the disc (kNagChime from the warning).
+    Finder nagRing() => find.descendant(
+        of: find.byTooltip('HOLD WHEEL'),
+        matching: find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == '_RingPainter'));
+    expect(nagRing(), findsOneWidget);
     // Ignored, the car chimes: red, still flashing.
     o
       ..handsOn = 4
       ..notifyListeners();
     await t.pump();
     expect(disc('HOLD WHEEL'), kAlert);
+    expect(nagRing(), findsNothing); // chiming: the countdown is over
     o
       ..handsOn = 7
       ..notifyListeners();

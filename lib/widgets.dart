@@ -577,6 +577,7 @@ class _ApIcon extends StatefulWidget {
     this.glyph = Glyph.autopilot,
     this.flash = false,
     this.struck = false,
+    this.until,
   });
 
   static const size = 30.0;
@@ -585,6 +586,10 @@ class _ApIcon extends StatefulWidget {
   final Glyph glyph;
   final bool flash, struck;
   final String words;
+
+  /// The hands-on warning's chime, about then ([kNagChime] after it began): a
+  /// ring round the disc empties toward it, as a link's retry ([_RingPainter]).
+  final DateTime? until;
 
   @override
   State<_ApIcon> createState() => _ApIconState();
@@ -629,9 +634,20 @@ class _ApIconState extends State<_ApIcon> {
     final w = widget;
     const size = _ApIcon.size;
     final mark = w.disc == kWarn ? Colors.black : Colors.white;
+    final left = w.until?.difference(DateTime.now()).inMilliseconds ?? 0; // (the blink's tick redraws it)
     return Tooltip(
       message: w.words,
-      child: Opacity(
+      child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+      // Round the disc, steady while it blinks; outside its size, moving nothing.
+      if (left > 0)
+        Positioned(
+          left: -6,
+          top: -6,
+          width: size + 12,
+          height: size + 12,
+          child: CustomPaint(painter: _RingPainter((left / kNagChime.inMilliseconds).clamp(0.0, 1.0), kWarn)),
+        ),
+      Opacity(
         opacity: _dim ? 0.2 : 1,
         child: Container(
           width: size,
@@ -645,6 +661,7 @@ class _ApIconState extends State<_ApIcon> {
           ]),
         ),
       ),
+      ]),
     );
   }
 }
