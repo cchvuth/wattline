@@ -32,7 +32,7 @@ enum WifiLink {
 
 /// The car's chime after its hands-on warning, as the countdown round the
 /// Autopilot icon takes it (the car does not send it).
-const kNagChime = Duration(seconds: 10);
+const kNagChime = Duration(seconds: 15);
 
 class Panda extends ChangeNotifier {
   static const _net = MethodChannel('tesla_dash/net');
@@ -324,7 +324,7 @@ class Panda extends ChangeNotifier {
   int? _handsOn;
 
   /// When the hands-on warning (level 3) began; the chime comes about
-  /// [kNagChime] after (not sent: the owner's 10 s).
+  /// [kNagChime] after (not sent: the owner's 15 s).
   DateTime? nagAt;
   double? cruiseSet; // while cruise holds a speed, in the display unit
   int? followGap; // 1..7
