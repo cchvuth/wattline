@@ -12,6 +12,14 @@ typedef Change = ({String version, String title, List<String> notes, List<String
 
 const kChangelog = <Change>[
   (
+    version: '1.7.11',
+    title: 'A longer hands-on countdown',
+    notes: [
+      'The ring round the Autopilot icon now counts 15 s to the car\'s hands-on chime',
+    ],
+    shots: [],
+  ),
+  (
     version: '1.7.10',
     title: 'A countdown to the hands-on chime',
     notes: [
