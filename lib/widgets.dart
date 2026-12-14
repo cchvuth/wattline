@@ -1298,9 +1298,10 @@ class _Actions extends StatelessWidget {
     // digits on its light fill would read as muted).
     // [menu]: a tap offers these instead (the massage modes), [on] ticked;
     // the chosen one pressed (the ticked one again stops it).
+    // [action]: a car action's icon in the glyph's place (kCarActions' look for the same function).
     Widget chip(S3xyAction a, Glyph icon, String label, bool lit,
         {bool wifiOnly = false, String? note, int level = 0, List<(S3xyAction, String)>? menu,
-        S3xyAction? on}) {
+        S3xyAction? on, String? action}) {
       lit = lit && (wifiOnly ? o.wifiLive : o.live);
       final fill = switch (level) { 2 => kAlert, 1 => kWarn, _ => kLit };
       final color = lit && level < 2 ? Colors.black : Colors.white;
@@ -1323,7 +1324,9 @@ class _Actions extends StatelessWidget {
                 border: Border.all(color: lit ? fill : Colors.white70),
               ),
               child: note == null
-                  ? GlyphIcon(icon, size: 24, color: color)
+                  ? action != null
+                      ? ActionIcon(action, size: 24, color: color)
+                      : GlyphIcon(icon, size: 24, color: color)
                   : Column(mainAxisSize: MainAxisSize.min, children: [
                       GlyphIcon(icon, size: 22, color: color),
                       // Four digits in the chip's width, whatever the font.
@@ -1353,7 +1356,8 @@ class _Actions extends StatelessWidget {
     final co2Level = co2 == null ? 0 : co2 >= 2500 ? 2 : co2 >= 1500 ? 1 : 0;
     // Once a figure has come, its slot stays, blank through a WiFi stall.
     final co2Note = o.co2ppm == null ? null : '${co2 ?? ''}';
-    // [side] under the seat: L or R, which seat it is. The car ends the
+    // Its side in its icon (the car panel's own for the seat, as More
+    // car actions shows it: one look for one function). The car ends the
     // massage when a door opens or it shifts into P: the reading then set
     // aside until it moves or the seat is pressed (massageStale), so a 0 the
     // Commander might leave out of its push leaves no chip lit.
@@ -1362,7 +1366,8 @@ class _Actions extends StatelessWidget {
     Widget massage(int? v, List<(S3xyAction, String)> modes, String label, String side) {
       v = massageNow(modes.first.$1.id - 98, v);
       final on = [for (final (a, _) in modes) if (a.state == (v ?? 0) & 0x7F) a].firstOrNull;
-      return chip(modes.first.$1, Glyph.massage, label, on != null, menu: modes, on: on, note: side);
+      return chip(modes.first.$1, Glyph.massage, label, on != null,
+          menu: modes, on: on, action: side == 'L' ? 'massage_l' : 'massage_r');
     }
 
     // A car panel action put in a slot's place (homeSlots): its icon in the

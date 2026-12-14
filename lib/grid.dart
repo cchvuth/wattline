@@ -662,7 +662,8 @@ class Trips {
         t.dist += kmh * dt / 3600;
         t.moving += dt;
       }
-      if (!kw.isNaN) t.kwh += kw * dt / 3600;
+      // energy drawn, and regen on the move; not a charge (parked, the pack's power below 0)
+      if (!kw.isNaN && (kw > 0 || (!speed.isNaN && speed > 0.5))) t.kwh += kw * dt / 3600;
       t.secs += dt;
     }
     dirty = true;

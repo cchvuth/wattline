@@ -12,6 +12,15 @@ typedef Change = ({String version, String title, List<String> notes, List<String
 
 const kChangelog = <Change>[
   (
+    version: '1.7.12',
+    title: 'Clearer trip energy and seat icons',
+    notes: [
+      'Trip energy no longer counts power drawn while charging; regeneration while moving reduces energy used',
+      'Massage seat icons show the left or right seat consistently',
+    ],
+    shots: [],
+  ),
+  (
     version: '1.7.11',
     title: 'A longer hands-on countdown',
     notes: [

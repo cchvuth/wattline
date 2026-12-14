@@ -326,6 +326,20 @@ void main() {
   });
 
   group('trips', () {
+    test('a charge is not energy used; regen on the move is', () {
+      final t = Trips();
+      var now = DateTime(2026, 12, 2, 10);
+      for (var i = 0; i <= 60; i++) {   // parked on a charger: the pack's power below 0
+        t.tick(now, soc: 60, speed: 0, kw: -11, live: true, kph: true);
+        now = now.add(const Duration(seconds: 1));
+      }
+      expect(t.trips[tripA].kwh, closeTo(0, 1e-9));
+      for (var i = 0; i < 36; i++) {   // downhill, 36 s at -10 kW: regen counts against what was drawn
+        t.tick(now, soc: 60, speed: 50, kw: -10, live: true, kph: true);
+        now = now.add(const Duration(seconds: 1));
+      }
+      expect(t.trips[tripA].kwh, closeTo(-0.1, 1e-9));
+    });
     test('distance and energy over time, kept as text', () {
       final t = Trips();
       var now = DateTime(2026, 12, 2, 10);
